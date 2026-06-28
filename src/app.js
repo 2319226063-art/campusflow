@@ -1,5 +1,5 @@
 export function createApp() {
-  return async function handleRequest(request, response) {
+  return function handleRequest(request, response) {
     response.setHeader("content-type", "application/json; charset=utf-8");
 
     if (request.method === "GET" && request.url === "/api/health") {
@@ -9,6 +9,6 @@ export function createApp() {
     }
 
     response.statusCode = 404;
-    response.end(JSON.stringify({ error: "not_found" }));
+    response.end(JSON.stringify({ error: "Not found" }));
   };
 }
