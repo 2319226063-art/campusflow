@@ -316,3 +316,31 @@ test("constructor rejects missing dependencies without echoing supplied values",
     );
   }
 });
+
+test("constructor rejects blank and non-string endpoints", () => {
+  for (const endpoint of ["", "   ", 42]) {
+    assert.throws(
+      () => new OpenAIGateway({
+        apiKey: SECRET,
+        model: "model",
+        fetchImpl: async () => {},
+        endpoint,
+      }),
+      (error) => assertSafeError(error, { code: "invalid_configuration", retryable: false }),
+    );
+  }
+});
+
+test("constructor trims a supplied endpoint", async () => {
+  const { calls, fetchImpl } = recordingFetch([responseWith(completedOutput(validDraft))]);
+  const gateway = new OpenAIGateway({
+    apiKey: SECRET,
+    model: "model",
+    fetchImpl,
+    endpoint: "  https://example.test/responses  ",
+  });
+
+  await gateway.generate(facts);
+
+  assert.equal(calls[0].url, "https://example.test/responses");
+});

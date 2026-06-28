@@ -103,11 +103,14 @@ export class OpenAIGateway {
     if (typeof fetchImpl !== "function") {
       throw configurationError("A fetch implementation is required");
     }
+    if (typeof endpoint !== "string" || !endpoint.trim()) {
+      throw configurationError("OpenAI endpoint is required");
+    }
 
     this.apiKey = apiKey.trim();
     this.model = model.trim();
     this.fetchImpl = fetchImpl;
-    this.endpoint = endpoint;
+    this.endpoint = endpoint.trim();
   }
 
   generate(facts, retry = false) {
