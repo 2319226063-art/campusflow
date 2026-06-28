@@ -70,6 +70,13 @@ test("review instructions require itemized review, complete corrections, and sta
   }
 });
 
+test("review instructions constrain completed-event news to supported past facts", () => {
+  assert.match(reviewInstructions, /eventStatus.*completed.*news/s);
+  assert.match(reviewInstructions, /completed.*已完成或过去时态/s);
+  assert.match(reviewInstructions, /事实卡支持.*活动过程.*结果/s);
+  assert.match(reviewInstructions, /不得虚构.*现场效果.*活动成果/s);
+});
+
 test("factsAsInput pretty-prints exact Unicode facts without drafts when omitted", () => {
   const facts = {
     title: "“春日·共读”分享会",
