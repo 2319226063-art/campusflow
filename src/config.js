@@ -1,0 +1,79 @@
+import { readFileSync } from "node:fs";
+
+export function parseEnv(text) {
+  const values = {};
+
+  for (const line of text.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) {
+      continue;
+    }
+
+    const separator = trimmed.indexOf("=");
+    if (separator < 0) {
+      continue;
+    }
+
+    const key = trimmed.slice(0, separator).trim();
+    if (!key) {
+      continue;
+    }
+
+    let value = trimmed.slice(separator + 1).trim();
+    if (
+      value.length >= 2
+      && ((value.startsWith('"') && value.endsWith('"'))
+        || (value.startsWith("'") && value.endsWith("'")))
+    ) {
+      value = value.slice(1, -1);
+    }
+    values[key] = value;
+  }
+
+  return values;
+}
+
+export function loadConfig(env = process.env, envFilePath = ".env") {
+  let fileValues = {};
+  try {
+    fileValues = parseEnv(readFileSync(envFilePath, "utf8"));
+  } catch (error) {
+    if (error?.code !== "ENOENT") {
+      throw error;
+    }
+  }
+
+  const values = { ...fileValues };
+  for (const [key, value] of Object.entries(env)) {
+    if (value !== undefined) {
+      values[key] = value;
+    }
+  }
+
+  const apiKey = typeof values.OPENAI_API_KEY === "string"
+    ? values.OPENAI_API_KEY.trim()
+    : "";
+  if (!apiKey) {
+    throw new Error("Missing required OPENAI_API_KEY");
+  }
+
+  const configuredModel = typeof values.OPENAI_MODEL === "string"
+    ? values.OPENAI_MODEL.trim()
+    : "";
+  const model = configuredModel || "gpt-5.4-mini";
+
+  const rawPort = values.PORT;
+  let port = 3000;
+  if (!(rawPort === undefined || rawPort === null || String(rawPort).trim() === "")) {
+    const portText = String(rawPort).trim();
+    if (!/^\d+$/.test(portText)) {
+      throw new Error("Invalid PORT: expected an integer from 1 to 65535");
+    }
+    port = Number(portText);
+    if (!Number.isSafeInteger(port) || port < 1 || port > 65535) {
+      throw new Error("Invalid PORT: expected an integer from 1 to 65535");
+    }
+  }
+
+  return { apiKey, model, port };
+}
