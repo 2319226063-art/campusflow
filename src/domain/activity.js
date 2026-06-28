@@ -85,22 +85,22 @@ function validate(raw) {
     }
   }
 
-  const date = trimmedText(input.date);
-  if (!date || !isRealIsoDate(date)) {
+  const date = input.date;
+  if (typeof date !== "string" || !isRealIsoDate(date)) {
     issues.push({ path: "date", message: "date must be a real calendar date in YYYY-MM-DD format" });
   } else {
     facts.date = date;
   }
 
-  const tone = trimmedText(input.tone);
-  if (!ALLOWED_TONES.has(tone)) {
+  const tone = input.tone;
+  if (typeof tone !== "string" || !ALLOWED_TONES.has(tone)) {
     issues.push({ path: "tone", message: "tone must be 正式, 亲切, or 简洁" });
   } else {
     facts.tone = tone;
   }
 
-  const eventStatus = trimmedText(input.eventStatus);
-  if (!ALLOWED_EVENT_STATUSES.has(eventStatus)) {
+  const eventStatus = input.eventStatus;
+  if (typeof eventStatus !== "string" || !ALLOWED_EVENT_STATUSES.has(eventStatus)) {
     issues.push({ path: "eventStatus", message: "eventStatus must be planned or completed" });
   } else {
     facts.eventStatus = eventStatus;

@@ -56,7 +56,7 @@ test("malformed or impossible ISO dates are rejected", () => {
   }
 });
 
-test("leading and trailing whitespace is removed from all text", () => {
+test("leading and trailing whitespace is removed from free text", () => {
   const facts = buildCanonicalFacts({
     ...validInput,
     title: "  校园阅读分享会  ",
@@ -64,17 +64,26 @@ test("leading and trailing whitespace is removed from all text", () => {
     organizer: "  校团委  ",
     coorganizer: "  图书馆  ",
     audience: "  全校师生  ",
-    date: "  2026-09-18  ",
     time: "  14:00-16:00  ",
     location: "  大学生活动中心  ",
     agenda: "  主题分享与自由交流  ",
     registration: "  通过校园门户报名  ",
     notes: "  请提前十分钟入场  ",
-    tone: "  正式  ",
-    eventStatus: "  planned  ",
   });
 
   assert.deepEqual(facts, validInput);
+});
+
+test("structural fields reject leading or trailing whitespace", () => {
+  for (const [field, value] of [
+    ["date", " 2026-09-18 "],
+    ["tone", " 正式 "],
+    ["eventStatus", " planned "],
+  ]) {
+    const result = ActivityInputSchema.safeParse({ ...validInput, [field]: value });
+
+    assert.ok(issuePaths(result).includes(field));
+  }
 });
 
 test("blank optional text becomes null in canonical facts", () => {
