@@ -1,8 +1,19 @@
-const REQUIRED_FREE_TEXT_FIELDS = ["title", "organizer", "venue", "audience"];
-const OPTIONAL_FREE_TEXT_FIELDS = ["coOrganizer", "contact"];
-const DATE_FIELDS = ["startDate", "endDate"];
-const ALLOWED_TONES = new Set(["formal", "youthful", "concise"]);
+const REQUIRED_TEXT_FIELDS = [
+  "title",
+  "purpose",
+  "organizer",
+  "audience",
+  "time",
+  "location",
+];
+const OPTIONAL_TEXT_FIELDS = ["coorganizer", "agenda", "registration", "notes"];
+const ALLOWED_TONES = new Set(["正式", "亲切", "简洁"]);
 const ALLOWED_EVENT_STATUSES = new Set(["planned", "completed"]);
+const LENGTH_LIMITS = {
+  plan: [300, 3000],
+  notice: [150, 1200],
+  news: [300, 2000],
+};
 
 export class ActivityValidationError extends Error {
   constructor(issues) {
@@ -31,12 +42,28 @@ function isRealIsoDate(value) {
   return year >= 1 && month >= 1 && month <= 12 && day >= 1 && day <= daysByMonth[month - 1];
 }
 
+function normalizeLength(value) {
+  if (typeof value === "number") {
+    return Number.isSafeInteger(value) ? value : null;
+  }
+
+  if (typeof value === "string") {
+    const digits = value.trim();
+    if (/^\d+$/.test(digits)) {
+      const number = Number(digits);
+      return Number.isSafeInteger(number) ? number : null;
+    }
+  }
+
+  return null;
+}
+
 function validate(raw) {
   const input = raw !== null && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
   const issues = [];
   const facts = {};
 
-  for (const field of REQUIRED_FREE_TEXT_FIELDS) {
+  for (const field of REQUIRED_TEXT_FIELDS) {
     const value = typeof input[field] === "string" ? input[field].trim() : "";
     if (!value) {
       issues.push({ path: field, message: `${field} is required` });
@@ -45,7 +72,7 @@ function validate(raw) {
     }
   }
 
-  for (const field of OPTIONAL_FREE_TEXT_FIELDS) {
+  for (const field of OPTIONAL_TEXT_FIELDS) {
     const value = input[field];
     if (value === undefined || value === null) {
       facts[field] = null;
@@ -56,50 +83,19 @@ function validate(raw) {
     }
   }
 
-  for (const field of DATE_FIELDS) {
-    const value = input[field];
-    if (!isRealIsoDate(value)) {
-      issues.push({
-        path: field,
-        message: `${field} must be a real calendar date in YYYY-MM-DD format`,
-      });
-    } else {
-      facts[field] = value;
-    }
-  }
-
-  if (facts.startDate && facts.endDate && facts.startDate > facts.endDate) {
-    issues.push({ path: "endDate", message: "endDate must be on or after startDate" });
-  }
-
-  const participants = input.expectedParticipants;
-  if (
-    participants === undefined ||
-    participants === null ||
-    (typeof participants === "string" && participants.trim() === "")
-  ) {
-    facts.expectedParticipants = null;
+  const date = input.date;
+  if (!isRealIsoDate(date)) {
+    issues.push({
+      path: "date",
+      message: "date must be a real calendar date in YYYY-MM-DD format",
+    });
   } else {
-    const normalized =
-      typeof participants === "number"
-        ? participants
-        : typeof participants === "string" && /^\d+$/.test(participants)
-          ? Number(participants)
-          : Number.NaN;
-
-    if (!Number.isSafeInteger(normalized) || normalized <= 0) {
-      issues.push({
-        path: "expectedParticipants",
-        message: "expectedParticipants must be a positive integer",
-      });
-    } else {
-      facts.expectedParticipants = normalized;
-    }
+    facts.date = date;
   }
 
   const tone = input.tone;
   if (!ALLOWED_TONES.has(tone)) {
-    issues.push({ path: "tone", message: "tone must be formal, youthful, or concise" });
+    issues.push({ path: "tone", message: "tone must be 正式, 亲切, or 简洁" });
   } else {
     facts.tone = tone;
   }
@@ -111,6 +107,24 @@ function validate(raw) {
     facts.eventStatus = eventStatus;
   }
 
+  const lengths = input.lengths;
+  if (lengths === null || typeof lengths !== "object" || Array.isArray(lengths)) {
+    issues.push({ path: "lengths", message: "lengths must be an object" });
+  } else {
+    facts.lengths = {};
+    for (const [field, [minimum, maximum]] of Object.entries(LENGTH_LIMITS)) {
+      const value = normalizeLength(lengths[field]);
+      if (value === null || value < minimum || value > maximum) {
+        issues.push({
+          path: `lengths.${field}`,
+          message: `lengths.${field} must be an integer from ${minimum} to ${maximum}`,
+        });
+      } else {
+        facts.lengths[field] = value;
+      }
+    }
+  }
+
   if (issues.length > 0) {
     return { issues };
   }
@@ -118,16 +132,19 @@ function validate(raw) {
   return {
     data: {
       title: facts.title,
+      purpose: facts.purpose,
       organizer: facts.organizer,
-      coOrganizer: facts.coOrganizer,
-      venue: facts.venue,
-      startDate: facts.startDate,
-      endDate: facts.endDate,
+      coorganizer: facts.coorganizer,
       audience: facts.audience,
-      expectedParticipants: facts.expectedParticipants,
+      date: facts.date,
+      time: facts.time,
+      location: facts.location,
+      agenda: facts.agenda,
+      registration: facts.registration,
+      notes: facts.notes,
       tone: facts.tone,
       eventStatus: facts.eventStatus,
-      contact: facts.contact,
+      lengths: facts.lengths,
     },
   };
 }
