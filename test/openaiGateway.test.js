@@ -73,6 +73,12 @@ function assertStrictObjects(schema) {
   }
 }
 
+function assertNonblankStringSchema(schema) {
+  assert.equal(schema.type, "string");
+  assert.equal(schema.minLength, 1);
+  assert.equal(schema.pattern, "\\S");
+}
+
 function assertSafeError(error, expected) {
   assert.ok(error instanceof OpenAIGatewayError);
   assert.equal(error.code, expected.code);
@@ -111,8 +117,27 @@ test("generate sends one strict Responses API request and parses a draft", async
   assert.equal(body.text.format.name, "campus_material_drafts");
   assert.equal(body.text.format.strict, true);
   assertStrictObjects(body.text.format.schema);
-  assert.equal(body.text.format.schema.properties.plan.minLength, 1);
-  assert.equal(body.text.format.schema.properties.pendingConfirmations.items.minLength, 1);
+  for (const field of ["plan", "notice", "news"]) {
+    assertNonblankStringSchema(body.text.format.schema.properties[field]);
+  }
+  assertNonblankStringSchema(body.text.format.schema.properties.pendingConfirmations.items);
+});
+
+test("gateway serialization never exposes its API key while requests stay authorized", async () => {
+  const { calls, fetchImpl } = recordingFetch([responseWith(completedOutput(validDraft))]);
+  const gateway = new OpenAIGateway({ apiKey: SECRET, model: "test-model", fetchImpl });
+
+  for (const serialized of [
+    JSON.stringify(Object.keys(gateway)),
+    JSON.stringify(gateway),
+    JSON.stringify({ ...gateway }),
+  ]) {
+    assert.doesNotMatch(serialized, new RegExp(SECRET));
+  }
+
+  await gateway.generate(facts);
+
+  assert.equal(calls[0].options.headers.Authorization, `Bearer ${SECRET}`);
 });
 
 test("review sends drafts as input with its exact strict schema and parses the result", async () => {
@@ -133,8 +158,8 @@ test("review sends drafts as input with its exact strict schema and parses the r
   assert.deepEqual(issue.properties.severity.enum, ["blocking", "warning", "info"]);
   assert.deepEqual(issue.properties.document.enum, ["plan", "notice", "news", "all"]);
   assert.deepEqual(issue.properties.category.enum, ["missing", "conflict", "unsupported", "tone", "length", "tense"]);
-  assert.equal(issue.properties.message.minLength, 1);
-  assert.equal(issue.properties.correction.minLength, 1);
+  assertNonblankStringSchema(issue.properties.message);
+  assertNonblankStringSchema(issue.properties.correction);
   assert.deepEqual(body.text.format.schema.properties.status.enum, ["pass", "needs_revision"]);
   for (const score of Object.values(body.text.format.schema.properties.scores.properties)) {
     assert.deepEqual({ type: score.type, minimum: score.minimum, maximum: score.maximum }, {
@@ -143,6 +168,11 @@ test("review sends drafts as input with its exact strict schema and parses the r
       maximum: 100,
     });
   }
+  const revised = body.text.format.schema.properties.revised;
+  for (const field of ["plan", "notice", "news"]) {
+    assertNonblankStringSchema(revised.properties[field]);
+  }
+  assertNonblankStringSchema(revised.properties.pendingConfirmations.items);
 });
 
 test("finds output_text anywhere in message content", async () => {
@@ -151,6 +181,22 @@ test("finds output_text anywhere in message content", async () => {
     apiKey: SECRET,
     model: "test-model",
     fetchImpl: async () => responseWith(payload),
+  });
+
+  assert.deepEqual(await gateway.generate(facts), validDraft);
+});
+
+test("parses a successful native Response object", {
+  skip: typeof Response !== "function",
+}, async () => {
+  const response = new Response(JSON.stringify(completedOutput(validDraft)), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
+  const gateway = new OpenAIGateway({
+    apiKey: SECRET,
+    model: "test-model",
+    fetchImpl: async () => response,
   });
 
   assert.deepEqual(await gateway.generate(facts), validDraft);
@@ -237,6 +283,51 @@ test("incomplete responses are retryable and do not parse partial output", async
   );
 });
 
+test("provider response status must be completed before output is consumed", async (t) => {
+  const validLookingOutput = completedOutput(validDraft).output;
+  const cases = [
+    [
+      "incomplete content filter",
+      { status: "incomplete", incomplete_details: { reason: "content_filter" } },
+      "content_filter",
+      false,
+    ],
+    [
+      "incomplete max output tokens",
+      { status: "incomplete", incomplete_details: { reason: "max_output_tokens" } },
+      "incomplete_response",
+      true,
+    ],
+    [
+      "incomplete unknown reason",
+      { status: "incomplete", incomplete_details: { reason: "provider_specific" } },
+      "incomplete_response",
+      true,
+    ],
+    ["queued", { status: "queued" }, "non_terminal_response", true],
+    ["in progress", { status: "in_progress" }, "non_terminal_response", true],
+    ["failed", { status: "failed", error: { message: SECRET } }, "failed_response", true],
+    ["cancelled", { status: "cancelled" }, "cancelled_response", false],
+    ["missing", {}, "invalid_response_status", true],
+    ["unknown", { status: "provider_specific" }, "invalid_response_status", true],
+  ];
+
+  for (const [name, statusFields, code, retryable] of cases) {
+    await t.test(name, async () => {
+      const gateway = new OpenAIGateway({
+        apiKey: SECRET,
+        model: "test-model",
+        fetchImpl: async () => responseWith({ ...statusFields, output: validLookingOutput }),
+      });
+
+      await assert.rejects(
+        gateway.generate(facts),
+        (error) => assertSafeError(error, { code, retryable }),
+      );
+    });
+  }
+});
+
 test("response JSON parse failures are retryable and safe", async () => {
   const gateway = new OpenAIGateway({
     apiKey: SECRET,
@@ -317,8 +408,8 @@ test("constructor rejects missing dependencies without echoing supplied values",
   }
 });
 
-test("constructor rejects blank and non-string endpoints", () => {
-  for (const endpoint of ["", "   ", 42]) {
+test("constructor rejects blank, non-string, malformed, and non-HTTPS endpoints", () => {
+  for (const endpoint of ["", "   ", 42, "not a URL", "http://example.test/responses"]) {
     assert.throws(
       () => new OpenAIGateway({
         apiKey: SECRET,

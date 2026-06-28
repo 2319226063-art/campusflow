@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 
 export function parseEnv(text) {
-  const values = {};
+  const values = Object.create(null);
 
   for (const line of text.split(/\r?\n/)) {
     const trimmed = line.trim();
@@ -33,8 +33,12 @@ export function parseEnv(text) {
   return values;
 }
 
+function ownValue(values, key) {
+  return Object.hasOwn(values, key) ? values[key] : undefined;
+}
+
 export function loadConfig(env = process.env, envFilePath = ".env") {
-  let fileValues = {};
+  let fileValues = Object.create(null);
   try {
     fileValues = parseEnv(readFileSync(envFilePath, "utf8"));
   } catch (error) {
@@ -43,26 +47,31 @@ export function loadConfig(env = process.env, envFilePath = ".env") {
     }
   }
 
-  const values = { ...fileValues };
+  const values = Object.create(null);
+  for (const [key, value] of Object.entries(fileValues)) {
+    values[key] = value;
+  }
   for (const [key, value] of Object.entries(env)) {
     if (value !== undefined) {
       values[key] = value;
     }
   }
 
-  const apiKey = typeof values.OPENAI_API_KEY === "string"
-    ? values.OPENAI_API_KEY.trim()
+  const rawApiKey = ownValue(values, "OPENAI_API_KEY");
+  const apiKey = typeof rawApiKey === "string"
+    ? rawApiKey.trim()
     : "";
   if (!apiKey) {
     throw new Error("Missing required OPENAI_API_KEY");
   }
 
-  const configuredModel = typeof values.OPENAI_MODEL === "string"
-    ? values.OPENAI_MODEL.trim()
+  const rawModel = ownValue(values, "OPENAI_MODEL");
+  const configuredModel = typeof rawModel === "string"
+    ? rawModel.trim()
     : "";
   const model = configuredModel || "gpt-5.4-mini";
 
-  const rawPort = values.PORT;
+  const rawPort = ownValue(values, "PORT");
   let port = 3000;
   if (!(rawPort === undefined || rawPort === null || String(rawPort).trim() === "")) {
     const portText = String(rawPort).trim();

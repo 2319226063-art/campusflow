@@ -19,13 +19,23 @@ test("parseEnv handles comments, quotes, duplicates, and malformed lines", () =>
     DUPLICATE=second
   `);
 
-  assert.deepEqual(parsed, {
+  assert.equal(Object.getPrototypeOf(parsed), null);
+  assert.deepEqual({ ...parsed }, {
     PLAIN: "outer whitespace",
     DOUBLE: " keep inner whitespace ",
     SINGLE: "single value",
     EQUALS: "a=b=c",
     DUPLICATE: "second",
   });
+});
+
+test("parseEnv keeps __proto__ as inert own data", () => {
+  const parsed = parseEnv("__proto__=literal-value\nOPENAI_API_KEY=own-key\n");
+
+  assert.equal(Object.getPrototypeOf(parsed), null);
+  assert.equal(Object.hasOwn(parsed, "__proto__"), true);
+  assert.equal(parsed.__proto__, "literal-value");
+  assert.equal(parsed.OPENAI_API_KEY, "own-key");
 });
 
 test("loadConfig lets process environment values override an env file", () => {
@@ -107,4 +117,28 @@ test("loadConfig rejects invalid ports without exposing the API key", () => {
       },
     );
   }
+});
+
+test("loadConfig ignores inherited and __proto__-derived configuration", () => {
+  const path = join(tmpdir(), "definitely-missing-campusflow.env");
+  const inherited = Object.create({
+    OPENAI_API_KEY: "inherited-key",
+    OPENAI_MODEL: "inherited-model",
+    PORT: "4444",
+  });
+  assert.throws(() => loadConfig(inherited, path), /OPENAI_API_KEY/);
+
+  const pollutedKey = JSON.parse(
+    '{"__proto__":{"OPENAI_API_KEY":"polluted-key","PORT":"4444"}}',
+  );
+  assert.throws(() => loadConfig(pollutedKey, path), /OPENAI_API_KEY/);
+
+  const pollutedPort = JSON.parse(
+    '{"OPENAI_API_KEY":"own-key","__proto__":{"PORT":"4444"}}',
+  );
+  assert.deepEqual(loadConfig(pollutedPort, path), {
+    apiKey: "own-key",
+    model: "gpt-5.4-mini",
+    port: 3000,
+  });
 });

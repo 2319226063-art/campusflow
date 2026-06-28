@@ -8,7 +8,7 @@ import {
 const DEFAULT_ENDPOINT = "https://api.openai.com/v1/responses";
 const RETRY_INSTRUCTION = "重试时请仅纠正输出格式，并严格返回符合合同的 JSON。";
 
-const stringDocument = { type: "string", minLength: 1 };
+const stringDocument = { type: "string", minLength: 1, pattern: "\\S" };
 const draftSchema = {
   type: "object",
   properties: {
@@ -17,7 +17,7 @@ const draftSchema = {
     news: stringDocument,
     pendingConfirmations: {
       type: "array",
-      items: { type: "string", minLength: 1 },
+      items: stringDocument,
     },
   },
   required: ["plan", "notice", "news", "pendingConfirmations"],
@@ -39,8 +39,8 @@ const reviewSchema = {
             type: "string",
             enum: ["missing", "conflict", "unsupported", "tone", "length", "tense"],
           },
-          message: { type: "string", minLength: 1 },
-          correction: { type: "string", minLength: 1 },
+          message: stringDocument,
+          correction: stringDocument,
         },
         required: ["severity", "document", "category", "message", "correction"],
         additionalProperties: false,
@@ -81,8 +81,8 @@ function configurationError(message) {
   });
 }
 
-function responseError(message, code) {
-  return new OpenAIGatewayError(message, { code, retryable: true });
+function responseError(message, code, retryable = true) {
+  return new OpenAIGatewayError(message, { code, retryable });
 }
 
 function isRetryableStatus(status) {
@@ -93,6 +93,8 @@ function isRetryableStatus(status) {
 }
 
 export class OpenAIGateway {
+  #apiKey;
+
   constructor({ apiKey, model, fetchImpl = globalThis.fetch, endpoint = DEFAULT_ENDPOINT }) {
     if (typeof apiKey !== "string" || !apiKey.trim()) {
       throw configurationError("OpenAI API key is required");
@@ -106,11 +108,20 @@ export class OpenAIGateway {
     if (typeof endpoint !== "string" || !endpoint.trim()) {
       throw configurationError("OpenAI endpoint is required");
     }
+    let endpointUrl;
+    try {
+      endpointUrl = new URL(endpoint.trim());
+    } catch {
+      throw configurationError("OpenAI endpoint must be a valid HTTPS URL");
+    }
+    if (endpointUrl.protocol !== "https:") {
+      throw configurationError("OpenAI endpoint must use HTTPS");
+    }
 
-    this.apiKey = apiKey.trim();
+    this.#apiKey = apiKey.trim();
     this.model = model.trim();
     this.fetchImpl = fetchImpl;
-    this.endpoint = endpoint.trim();
+    this.endpoint = endpointUrl.toString();
   }
 
   generate(facts, retry = false) {
@@ -156,7 +167,7 @@ export class OpenAIGateway {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${this.apiKey}`,
+          Authorization: `Bearer ${this.#apiKey}`,
         },
         body: JSON.stringify(body),
       });
@@ -182,8 +193,23 @@ export class OpenAIGateway {
       throw responseError("OpenAI response was not valid JSON", "response_json_error");
     }
 
-    if (payload?.status === "incomplete") {
-      throw responseError("OpenAI response was incomplete", "incomplete_response");
+    switch (payload?.status) {
+      case "completed":
+        break;
+      case "incomplete":
+        if (payload.incomplete_details?.reason === "content_filter") {
+          throw responseError("OpenAI response was blocked by content filtering", "content_filter", false);
+        }
+        throw responseError("OpenAI response was incomplete", "incomplete_response");
+      case "queued":
+      case "in_progress":
+        throw responseError("OpenAI response was not complete", "non_terminal_response");
+      case "failed":
+        throw responseError("OpenAI response failed", "failed_response");
+      case "cancelled":
+        throw responseError("OpenAI response was cancelled", "cancelled_response", false);
+      default:
+        throw responseError("OpenAI response status was invalid", "invalid_response_status");
     }
 
     const messages = Array.isArray(payload?.output)
