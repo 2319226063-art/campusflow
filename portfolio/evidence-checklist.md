@@ -18,12 +18,12 @@
 
 ## 评测与迭代
 
-- [ ] 一次真实的 20 组评测结果：`evaluation/results/[运行时间].json`
-- [ ] 一个失败案例的原始输入、输出和审核问题
+- [x] 一次真实的 20 组评测结果：`evaluation/results/2026-06-29T17-54-06.576Z.json`
+- [x] 一个失败案例的原始输入、输出和审核问题：`C08-multiple-locations`
 - [ ] 同一失败案例修改前截图：`portfolio/evidence/13-failure-before.png`
 - [ ] 同一失败案例修改后截图：`portfolio/evidence/14-failure-after.png`
-- [ ] 修改前后使用同一指标和同一输入
-- [ ] 第一轮修改对应 Git 提交号
+- [x] 修改前后使用同一指标和同一输入
+- [x] 第一轮修改对应 Git 提交号：`1a5a74d`
 - [ ] 第二轮修改对应 Git 提交号
 - [ ] 最终指标表：`portfolio/evidence/12-final-metrics.png`
 
