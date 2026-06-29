@@ -156,9 +156,33 @@ test("does not retry nonretryable generation failures and propagates the same er
   ]);
 });
 
+test("preserves nullish generation failures without retrying", async (t) => {
+  for (const expectedError of [null, undefined]) {
+    await t.test(String(expectedError), async () => {
+      const calls = [];
+      const gateway = {
+        async generate(facts, retry) {
+          calls.push({ method: "generate", facts, retry });
+          throw expectedError;
+        },
+        async review() {
+          calls.push({ method: "review" });
+          return review;
+        },
+      };
+
+      await assertRejectsWithSameError(runCampusFlow(validInput, gateway), expectedError);
+
+      assert.deepEqual(calls.map(({ method, retry }) => [method, retry]), [
+        ["generate", false],
+      ]);
+    });
+  }
+});
+
 test("propagates the second generation error and does not review", async () => {
   const firstError = Object.assign(new Error("temporary"), { retryable: true });
-  const secondError = new Error("still failed");
+  const secondError = Object.assign(new Error("still failed"), { retryable: true });
   const gateway = fakeGateway({ generate: [firstError, secondError] });
 
   await assertRejectsWithSameError(runCampusFlow(validInput, gateway), secondError);
@@ -197,9 +221,34 @@ test("does not retry nonretryable review failures and propagates the same error"
   ]);
 });
 
+test("preserves nullish review failures without retrying", async (t) => {
+  for (const expectedError of [null, undefined]) {
+    await t.test(String(expectedError), async () => {
+      const calls = [];
+      const gateway = {
+        async generate(facts, retry) {
+          calls.push({ method: "generate", facts, retry });
+          return drafts;
+        },
+        async review(facts, generatedDrafts, retry) {
+          calls.push({ method: "review", facts, drafts: generatedDrafts, retry });
+          throw expectedError;
+        },
+      };
+
+      await assertRejectsWithSameError(runCampusFlow(validInput, gateway), expectedError);
+
+      assert.deepEqual(calls.map(({ method, retry }) => [method, retry]), [
+        ["generate", false],
+        ["review", false],
+      ]);
+    });
+  }
+});
+
 test("propagates the second review error without regenerating drafts", async () => {
   const firstError = Object.assign(new Error("temporary"), { retryable: true });
-  const secondError = new Error("review still failed");
+  const secondError = Object.assign(new Error("review still failed"), { retryable: true });
   const gateway = fakeGateway({ review: [firstError, secondError] });
 
   await assertRejectsWithSameError(runCampusFlow(validInput, gateway), secondError);
@@ -222,6 +271,31 @@ test("does not retry generation errors without retryable true", async (t) => {
       await assertRejectsWithSameError(runCampusFlow(validInput, gateway), expectedError);
 
       assert.deepEqual(gateway.calls.map(({ method, retry }) => [method, retry]), [
+        ["generate", false],
+      ]);
+    });
+  }
+});
+
+test("does not retry synchronously thrown errors with truthy non-boolean retryable values", async (t) => {
+  for (const retryable of [1, "true"]) {
+    await t.test(JSON.stringify(retryable), async () => {
+      const expectedError = Object.assign(new Error("not explicitly retryable"), { retryable });
+      const calls = [];
+      const gateway = {
+        generate(facts, retry) {
+          calls.push({ method: "generate", facts, retry });
+          throw expectedError;
+        },
+        async review() {
+          calls.push({ method: "review" });
+          return review;
+        },
+      };
+
+      await assertRejectsWithSameError(runCampusFlow(validInput, gateway), expectedError);
+
+      assert.deepEqual(calls.map(({ method, retry }) => [method, retry]), [
         ["generate", false],
       ]);
     });

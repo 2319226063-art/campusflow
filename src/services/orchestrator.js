@@ -4,7 +4,7 @@ async function callWithOneRetry(call) {
   try {
     return await call(false);
   } catch (error) {
-    if (error.retryable !== true) {
+    if (error?.retryable !== true) {
       throw error;
     }
     return call(true);
