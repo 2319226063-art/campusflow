@@ -1,4 +1,25 @@
+import { readFileSync } from "node:fs";
+
 import { handleGeneration } from "./routes/generation.js";
+
+function preloadAsset(relativePath, contentType) {
+  try {
+    return {
+      content: readFileSync(new URL(relativePath, import.meta.url)),
+      contentType,
+    };
+  } catch {
+    return { content: null, contentType };
+  }
+}
+
+const INDEX_ASSET = preloadAsset("./public/index.html", "text/html; charset=utf-8");
+const STATIC_ASSETS = new Map([
+  ["/", INDEX_ASSET],
+  ["/index.html", INDEX_ASSET],
+  ["/styles.css", preloadAsset("./public/styles.css", "text/css; charset=utf-8")],
+  ["/app.js", preloadAsset("./public/app.js", "text/javascript; charset=utf-8")],
+]);
 
 function unavailableWorkflow() {
   throw new Error("Generation workflow is not configured");
@@ -41,6 +62,19 @@ function originFormPath(requestTarget) {
   return path.includes("\\") ? "" : path;
 }
 
+function sendStatic(response, asset) {
+  if (asset.content === null) {
+    response.statusCode = 503;
+    response.setHeader("content-type", "text/plain; charset=utf-8");
+    response.end("Interface unavailable");
+    return;
+  }
+
+  response.statusCode = 200;
+  response.setHeader("content-type", asset.contentType);
+  response.end(asset.content);
+}
+
 export function createApp({ runWorkflow = unavailableWorkflow } = {}) {
   return function handleRequest(request, response) {
     response.setHeader("content-type", "application/json; charset=utf-8");
@@ -49,6 +83,11 @@ export function createApp({ runWorkflow = unavailableWorkflow } = {}) {
     if (request.method === "GET" && pathname === "/api/health") {
       response.statusCode = 200;
       response.end(JSON.stringify({ ok: true, service: "campusflow" }));
+      return;
+    }
+
+    if (request.method === "GET" && STATIC_ASSETS.has(pathname)) {
+      sendStatic(response, STATIC_ASSETS.get(pathname));
       return;
     }
 

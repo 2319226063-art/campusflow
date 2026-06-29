@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="青稿 CampusFlow：一次填写活动事实，生成并审核策划案、活动通知和新闻稿。">
+    <title>青稿 CampusFlow · 校园材料工作台</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">跳到主要内容</a>
+
+    <header class="app-header">
+      <div class="masthead">
+        <a class="brand" href="/" aria-label="青稿 CampusFlow 首页">
+          <span class="brand-mark" aria-hidden="true">青</span>
+          <span>
+            <strong>青稿</strong>
+            <small>校园材料工作台</small>
+          </span>
+        </a>
+        <p class="privacy-note">密钥仅保存在本地服务端</p>
+      </div>
+
+      <ol class="process-rail process-rail--header" aria-label="材料处理流程">
+        <li data-process-step="facts" data-state="current">
+          <span>01</span>
+          <strong>事实卡</strong>
+        </li>
+        <li data-process-step="generate" data-state="upcoming">
+          <span>02</span>
+          <strong>生成</strong>
+        </li>
+        <li data-process-step="review" data-state="upcoming">
+          <span>03</span>
+          <strong>审核</strong>
+        </li>
+      </ol>
+    </header>
+
+    <main id="main-content" tabindex="-1">
+      <section class="work-intro" aria-labelledby="page-title">
+        <p class="eyebrow">CAMPUSFLOW · 单 AGENT 审核回路</p>
+        <h1 id="page-title">把一场活动，写成三份一致材料</h1>
+        <p>活动事实只填一次；缺失信息会明确标为“待确认”。系统先生成策划案、活动通知和新闻稿，再执行一次一致性审核。</p>
+      </section>
+
+      <div class="workspace-grid">
+        <section class="sheet form-sheet" aria-labelledby="form-title">
+          <div class="sheet-heading">
+            <div>
+              <p class="sheet-kicker">TRUSTED SOURCE</p>
+              <h2 id="form-title">活动事实卡</h2>
+            </div>
+            <p><span aria-hidden="true">*</span> 为必填项</p>
+          </div>
+
+          <form id="activity-form" novalidate>
+            <fieldset>
+              <legend>01 活动事实</legend>
+              <div class="field-grid">
+                <div class="field field--wide">
+                  <label for="title">活动名称 <span aria-hidden="true">*</span></label>
+                  <input id="title" name="title" type="text" required autocomplete="off" aria-describedby="title-error">
+                  <p class="field-error" id="title-error"></p>
+                </div>
+                <div class="field field--wide">
+                  <label for="purpose">活动目的 <span aria-hidden="true">*</span></label>
+                  <textarea id="purpose" name="purpose" rows="3" required autocomplete="off" aria-describedby="purpose-help purpose-error"></textarea>
+                  <p class="field-help" id="purpose-help">写清希望解决的问题或达成的目标，避免口号式表述。</p>
+                  <p class="field-error" id="purpose-error"></p>
+                </div>
+                <div class="field">
+                  <label for="organizer">主办方 <span aria-hidden="true">*</span></label>
+                  <input id="organizer" name="organizer" type="text" required autocomplete="organization" aria-describedby="organizer-error">
+                  <p class="field-error" id="organizer-error"></p>
+                </div>
+                <div class="field">
+                  <label for="coorganizer">协办方 <span class="optional">选填</span></label>
+                  <input id="coorganizer" name="coorganizer" type="text" autocomplete="organization" aria-describedby="coorganizer-error">
+                  <p class="field-error" id="coorganizer-error"></p>
+                </div>
+                <div class="field field--wide">
+                  <label for="audience">活动对象 <span aria-hidden="true">*</span></label>
+                  <input id="audience" name="audience" type="text" required autocomplete="off" aria-describedby="audience-help audience-error">
+                  <p class="field-help" id="audience-help">例如“全校本科生”或“信息学院 2026 届新生”。</p>
+                  <p class="field-error" id="audience-error"></p>
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>02 时间地点</legend>
+              <div class="field-grid">
+                <div class="field">
+                  <label for="date">活动日期 <span aria-hidden="true">*</span></label>
+                  <input id="date" name="date" type="date" required aria-describedby="date-error">
+                  <p class="field-error" id="date-error"></p>
+                </div>
+                <div class="field">
+                  <label for="time">活动时间 <span aria-hidden="true">*</span></label>
+                  <input id="time" name="time" type="text" required autocomplete="off" placeholder="例如 14:00–16:00" aria-describedby="time-help time-error">
+                  <p class="field-help" id="time-help">可填写时段、签到时间等已确认信息。</p>
+                  <p class="field-error" id="time-error"></p>
+                </div>
+                <div class="field field--wide">
+                  <label for="location">活动地点 <span aria-hidden="true">*</span></label>
+                  <input id="location" name="location" type="text" required autocomplete="off" aria-describedby="location-error">
+                  <p class="field-error" id="location-error"></p>
+                </div>
+                <div class="field field--wide">
+                  <label for="eventStatus">活动状态 <span aria-hidden="true">*</span></label>
+                  <select id="eventStatus" name="eventStatus" required aria-describedby="eventStatus-help eventStatus-error">
+                    <option value="planned" selected>筹备中 / 尚未举办</option>
+                    <option value="completed">已举办</option>
+                  </select>
+                  <p class="field-help" id="eventStatus-help">状态会影响新闻稿时态；“已举办”仍只使用事实卡中明确提供的事实。</p>
+                  <p class="field-error" id="eventStatus-error"></p>
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>03 材料补充</legend>
+              <div class="field-grid">
+                <div class="field field--wide">
+                  <label for="agenda">活动流程 <span class="optional">选填</span></label>
+                  <textarea id="agenda" name="agenda" rows="4" autocomplete="off" aria-describedby="agenda-help agenda-error"></textarea>
+                  <p class="field-help" id="agenda-help">按先后顺序列出已确定环节；不确定的安排可直接写“待确认”。</p>
+                  <p class="field-error" id="agenda-error"></p>
+                </div>
+                <div class="field field--wide">
+                  <label for="registration">报名方式 <span class="optional">选填</span></label>
+                  <textarea id="registration" name="registration" rows="3" autocomplete="off" aria-describedby="registration-help registration-error"></textarea>
+                  <p class="field-help" id="registration-help">可包含入口、截止时间、联系人等；未提供的信息不会被虚构。</p>
+                  <p class="field-error" id="registration-error"></p>
+                </div>
+                <div class="field field--wide">
+                  <label for="notes">其他事实 <span class="optional">选填</span></label>
+                  <textarea id="notes" name="notes" rows="4" autocomplete="off" aria-describedby="notes-help notes-error"></textarea>
+                  <p class="field-help" id="notes-help">补充嘉宾、分工、物资、风险提示或已发生结果等可核实信息。</p>
+                  <p class="field-error" id="notes-error"></p>
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>04 输出要求</legend>
+              <div class="field-grid">
+                <div class="field field--wide">
+                  <label for="tone">文稿语气 <span aria-hidden="true">*</span></label>
+                  <select id="tone" name="tone" required aria-describedby="tone-error">
+                    <option value="正式" selected>正式</option>
+                    <option value="亲切">亲切</option>
+                    <option value="简洁">简洁</option>
+                  </select>
+                  <p class="field-error" id="tone-error"></p>
+                </div>
+                <div class="field">
+                  <label for="planLength">策划案字数 <span aria-hidden="true">*</span></label>
+                  <input id="planLength" name="planLength" type="number" min="300" max="3000" step="1" value="1200" required inputmode="numeric" aria-describedby="planLength-help planLength-error">
+                  <p class="field-help" id="planLength-help">300–3000 字</p>
+                  <p class="field-error" id="planLength-error"></p>
+                </div>
+                <div class="field">
+                  <label for="noticeLength">活动通知字数 <span aria-hidden="true">*</span></label>
+                  <input id="noticeLength" name="noticeLength" type="number" min="150" max="1200" step="1" value="500" required inputmode="numeric" aria-describedby="noticeLength-help noticeLength-error">
+                  <p class="field-help" id="noticeLength-help">150–1200 字</p>
+                  <p class="field-error" id="noticeLength-error"></p>
+                </div>
+                <div class="field field--wide">
+                  <label for="newsLength">新闻稿字数 <span aria-hidden="true">*</span></label>
+                  <input id="newsLength" name="newsLength" type="number" min="300" max="2000" step="1" value="800" required inputmode="numeric" aria-describedby="newsLength-help newsLength-error">
+                  <p class="field-help" id="newsLength-help">300–2000 字</p>
+                  <p class="field-error" id="newsLength-error"></p>
+                </div>
+              </div>
+            </fieldset>
+
+            <button class="primary-button" id="generate-button" type="submit">
+              <span class="button-label">生成三份材料并审核</span>
+              <span class="button-busy" aria-hidden="true">处理中</span>
+            </button>
+          </form>
+        </section>
+
+        <section class="sheet result-sheet" aria-labelledby="result-title" aria-busy="false">
+          <div class="sheet-heading result-heading">
+            <div>
+              <p class="sheet-kicker">REVIEWED OUTPUT</p>
+              <h2 id="result-title" tabindex="-1">材料工作区</h2>
+            </div>
+            <p id="result-status-label">等待事实卡</p>
+          </div>
+
+          <div id="empty-state" class="result-state empty-state">
+            <div class="equation" aria-label="一份事实卡，三份材料，两轮处理">
+              <div><strong>1</strong><span>份事实卡</span></div>
+              <span aria-hidden="true">/</span>
+              <div><strong>3</strong><span>份材料</span></div>
+              <span aria-hidden="true">/</span>
+              <div><strong>2</strong><span>轮处理</span></div>
+            </div>
+            <ol class="process-rail process-rail--state" aria-label="尚未开始的材料处理流程">
+              <li data-state="current"><span>01</span><strong>事实卡</strong></li>
+              <li data-state="upcoming"><span>02</span><strong>生成</strong></li>
+              <li data-state="upcoming"><span>03</span><strong>审核</strong></li>
+            </ol>
+            <h3>从左侧的可信事实开始</h3>
+            <p>填写已确认的信息。没有提供的关键细节会被列入“待确认”，不会补写成事实。</p>
+          </div>
+
+          <div id="loading-state" class="result-state loading-state" role="status" aria-live="polite" hidden>
+            <ol class="process-rail process-rail--state is-processing" aria-label="正在处理材料">
+              <li data-state="complete"><span>01</span><strong>事实卡</strong></li>
+              <li data-state="current"><span>02</span><strong>生成</strong></li>
+              <li data-state="upcoming"><span>03</span><strong>审核</strong></li>
+            </ol>
+            <h3>材料正在成稿</h3>
+            <p>正在生成三份材料并执行一致性审核，通常需要几十秒。</p>
+            <p class="quiet-note">处理时间取决于材料长度；页面不会显示虚假的百分比。</p>
+          </div>
+
+          <div id="error-state" class="result-state error-state" role="alert" hidden>
+            <p class="state-label">本次处理未完成</p>
+            <h3>请检查左侧信息后再试</h3>
+            <p id="error-message">材料暂时无法生成。</p>
+          </div>
+
+          <div id="success-state" class="result-state success-state" hidden>
+            <div class="review-summary">
+              <div>
+                <span class="state-label">审核结果</span>
+                <strong id="review-status">审核通过</strong>
+              </div>
+              <dl class="score-list" aria-label="审核评分">
+                <div><dt>事实一致性</dt><dd id="score-consistency">—</dd></div>
+                <div><dt>信息完整性</dt><dd id="score-completeness">—</dd></div>
+                <div><dt>有据可依</dt><dd id="score-groundedness">—</dd></div>
+              </dl>
+            </div>
+
+            <aside id="pending-panel" class="pending-panel" aria-labelledby="pending-title" hidden>
+              <h3 id="pending-title">待确认信息</h3>
+              <p>以下内容没有被当作既定事实，请补充后重新生成最终版。</p>
+              <ul id="pending-list"></ul>
+            </aside>
+
+            <div class="tabs" role="tablist" aria-label="生成材料">
+              <button id="tab-plan" type="button" role="tab" aria-selected="true" aria-controls="panel-plan" tabindex="0" data-tab="plan">策划案</button>
+              <button id="tab-notice" type="button" role="tab" aria-selected="false" aria-controls="panel-notice" tabindex="-1" data-tab="notice">活动通知</button>
+              <button id="tab-news" type="button" role="tab" aria-selected="false" aria-controls="panel-news" tabindex="-1" data-tab="news">新闻稿</button>
+              <button id="tab-review" type="button" role="tab" aria-selected="false" aria-controls="panel-review" tabindex="-1" data-tab="review">审核报告</button>
+            </div>
+
+            <div id="panel-plan" class="tab-panel" role="tabpanel" aria-labelledby="tab-plan" tabindex="0">
+              <article id="document-plan" class="document-output"></article>
+            </div>
+            <div id="panel-notice" class="tab-panel" role="tabpanel" aria-labelledby="tab-notice" tabindex="0" hidden>
+              <article id="document-notice" class="document-output"></article>
+            </div>
+            <div id="panel-news" class="tab-panel" role="tabpanel" aria-labelledby="tab-news" tabindex="0" hidden>
+              <article id="document-news" class="document-output"></article>
+            </div>
+            <div id="panel-review" class="tab-panel review-panel" role="tabpanel" aria-labelledby="tab-review" tabindex="0" hidden>
+              <div id="review-issues"></div>
+            </div>
+
+            <div class="result-actions">
+              <button id="copy-button" class="copy-button" type="button">复制当前内容</button>
+              <button class="secondary-button" type="button" disabled title="首轮界面验收通过后开放 Word 导出">导出 Word（验收后开放）</button>
+              <p>Word 导出将在本轮界面验收后开放。</p>
+            </div>
+          </div>
+
+          <p id="result-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></p>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>
