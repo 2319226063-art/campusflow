@@ -371,7 +371,6 @@ textarea {
   outline: 0;
   background: var(--color-surface);
   font-size: 16px;
-  transition: border-color 180ms ease, transform 180ms ease;
 }
 
 input,
@@ -689,7 +688,6 @@ textarea[aria-invalid="true"] {
 .tabs button[aria-selected="true"] {
   background: var(--color-surface);
   color: var(--color-primary-strong);
-  box-shadow: 0 1px 3px rgba(19, 33, 29, 0.12);
 }
 
 .tab-panel {

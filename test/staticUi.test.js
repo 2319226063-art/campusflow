@@ -46,6 +46,28 @@ test("static CSS and JavaScript use exact UTF-8 MIME types", async (t) => {
   }
 });
 
+test("selected tabs do not add decorative elevation", async (t) => {
+  const baseUrl = await startApp(t);
+  const response = await fetch(`${baseUrl}/styles.css`);
+  const css = await response.text();
+
+  assert.doesNotMatch(
+    css,
+    /\.tabs\s+button\[aria-selected="true"\]\s*\{[^}]*\bbox-shadow\s*:/s,
+  );
+});
+
+test("form controls do not transition border color", async (t) => {
+  const baseUrl = await startApp(t);
+  const response = await fetch(`${baseUrl}/styles.css`);
+  const css = await response.text();
+
+  assert.doesNotMatch(
+    css,
+    /input,\s*select,\s*textarea\s*\{[^}]*\btransition\s*:[^;}]*border-color/s,
+  );
+});
+
 test("query variants serve the same exact static routes", async (t) => {
   const baseUrl = await startApp(t);
 
