@@ -99,6 +99,17 @@ test("secondary model strings wrap without overflowing", async (t) => {
   );
 });
 
+test("small-phone privacy reassurance stays on one line", async (t) => {
+  const baseUrl = await startApp(t);
+  const response = await fetch(`${baseUrl}/styles.css`);
+  const css = await response.text();
+
+  assert.match(
+    css,
+    /@media \(max-width: 390px\)[\s\S]*?\.privacy-note\s*\{[^}]*max-width:\s*none\s*;[^}]*white-space:\s*nowrap\s*;/,
+  );
+});
+
 test("query variants serve the same exact static routes", async (t) => {
   const baseUrl = await startApp(t);
 

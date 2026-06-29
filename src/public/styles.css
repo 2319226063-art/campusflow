@@ -961,8 +961,9 @@ textarea:focus-visible {
   }
 
   .privacy-note {
-    max-width: 10em;
+    max-width: none;
     font-size: 11px;
+    white-space: nowrap;
   }
 
   .process-rail--header {
