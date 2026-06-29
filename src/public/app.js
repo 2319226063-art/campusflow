@@ -20,6 +20,60 @@ const CATEGORY_LABELS = {
   tense: "时态",
 };
 
+const TAB_NAMES = ["plan", "notice", "news", "review"];
+
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isNonBlankString(value) {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function isValidScore(value) {
+  return Number.isInteger(value) && value >= 0 && value <= 100;
+}
+
+function isValidReviewIssue(issue) {
+  return isRecord(issue)
+    && Object.hasOwn(SEVERITY_LABELS, issue.severity)
+    && Object.hasOwn(DOCUMENT_LABELS, issue.document)
+    && Object.hasOwn(CATEGORY_LABELS, issue.category)
+    && isNonBlankString(issue.message)
+    && isNonBlankString(issue.correction);
+}
+
+export function isValidWorkflowResult(value) {
+  if (!isRecord(value) || !isRecord(value.final) || !isRecord(value.review)) {
+    return false;
+  }
+
+  const { final, review } = value;
+  if (
+    !isNonBlankString(final.plan)
+    || !isNonBlankString(final.notice)
+    || !isNonBlankString(final.news)
+    || !Array.isArray(final.pendingConfirmations)
+    || !final.pendingConfirmations.every(isNonBlankString)
+  ) {
+    return false;
+  }
+
+  if (
+    (review.status !== "pass" && review.status !== "needs_revision")
+    || !isRecord(review.scores)
+    || !isValidScore(review.scores.factConsistency)
+    || !isValidScore(review.scores.completeness)
+    || !isValidScore(review.scores.groundedness)
+    || !Array.isArray(review.issues)
+    || !review.issues.every(isValidReviewIssue)
+  ) {
+    return false;
+  }
+
+  return true;
+}
+
 function formValue(formData, name) {
   return String(formData.get(name) ?? "");
 }
@@ -85,7 +139,7 @@ export function reviewAsText(review) {
   return lines.join("\n").trim();
 }
 
-function initApp() {
+export function initApp() {
   const form = document.getElementById("activity-form");
   const generateButton = document.getElementById("generate-button");
   const resultSheet = document.querySelector(".result-sheet");
@@ -107,6 +161,55 @@ function initApp() {
     news: document.getElementById("panel-news"),
     review: document.getElementById("panel-review"),
   };
+  const reviewStatus = document.getElementById("review-status");
+  const scoreConsistency = document.getElementById("score-consistency");
+  const scoreCompleteness = document.getElementById("score-completeness");
+  const scoreGroundedness = document.getElementById("score-groundedness");
+  const documentPlan = document.getElementById("document-plan");
+  const documentNotice = document.getElementById("document-notice");
+  const documentNews = document.getElementById("document-news");
+  const pendingPanel = document.getElementById("pending-panel");
+  const pendingList = document.getElementById("pending-list");
+  const reviewIssues = document.getElementById("review-issues");
+  const requiredNodes = [
+    form,
+    generateButton,
+    resultSheet,
+    resultTitle,
+    resultStatusLabel,
+    announcer,
+    errorMessage,
+    copyButton,
+    reviewStatus,
+    scoreConsistency,
+    scoreCompleteness,
+    scoreGroundedness,
+    documentPlan,
+    documentNotice,
+    documentNews,
+    pendingPanel,
+    pendingList,
+    reviewIssues,
+    ...Object.values(states),
+    ...Object.values(panels),
+  ];
+  if (requiredNodes.some((node) => !node) || tabButtons.length !== TAB_NAMES.length) {
+    return;
+  }
+
+  const tabsAreValid = TAB_NAMES.every((name) => {
+    const button = tabButtons.find((candidate) => candidate?.dataset?.tab === name);
+    const panel = panels[name];
+    return button
+      && typeof button.getAttribute === "function"
+      && typeof panel.getAttribute === "function"
+      && button.getAttribute("aria-controls") === panel.id
+      && panel.getAttribute("aria-labelledby") === button.id;
+  });
+  if (!tabsAreValid) {
+    return;
+  }
+
   const pathToFieldId = {
     title: "title",
     purpose: "purpose",
@@ -221,20 +324,19 @@ function initApp() {
   }
 
   function renderReviewIssues(review) {
-    const container = document.getElementById("review-issues");
     const issues = Array.isArray(review.issues) ? review.issues : [];
-    container.replaceChildren();
+    reviewIssues.replaceChildren();
 
     if (issues.length === 0) {
       const empty = document.createElement("p");
       empty.className = "review-empty";
       empty.textContent = "审核通过，未发现需要处理的问题。";
-      container.append(empty);
+      reviewIssues.append(empty);
       return;
     }
 
     issues.forEach((issue, index) => {
-      const card = document.createElement("article");
+      const card = document.createElement("div");
       card.className = "issue-card";
       card.dataset.severity = issue.severity;
 
@@ -254,13 +356,11 @@ function initApp() {
       correction.textContent = `建议：${issue.correction}`;
 
       card.append(meta, message, correction);
-      container.append(card);
+      reviewIssues.append(card);
     });
   }
 
   function renderPendingConfirmations(confirmations) {
-    const pendingPanel = document.getElementById("pending-panel");
-    const pendingList = document.getElementById("pending-list");
     pendingList.replaceChildren();
 
     const items = Array.isArray(confirmations) ? confirmations : [];
@@ -273,28 +373,21 @@ function initApp() {
   }
 
   function renderSuccess(result) {
-    if (
-      !result
-      || typeof result !== "object"
-      || !result.final
-      || typeof result.final !== "object"
-      || !result.review
-      || typeof result.review !== "object"
-    ) {
+    if (!isValidWorkflowResult(result)) {
       throw new TypeError("Unexpected generation response");
     }
 
     latestResult = result;
     const { final, review } = result;
     const statusText = review.status === "pass" ? "审核通过" : "已提供修正版";
-    document.getElementById("review-status").textContent = statusText;
+    reviewStatus.textContent = statusText;
     resultStatusLabel.textContent = statusText;
-    document.getElementById("score-consistency").textContent = String(review.scores?.factConsistency ?? "—");
-    document.getElementById("score-completeness").textContent = String(review.scores?.completeness ?? "—");
-    document.getElementById("score-groundedness").textContent = String(review.scores?.groundedness ?? "—");
-    document.getElementById("document-plan").textContent = String(final.plan ?? "");
-    document.getElementById("document-notice").textContent = String(final.notice ?? "");
-    document.getElementById("document-news").textContent = String(final.news ?? "");
+    scoreConsistency.textContent = String(review.scores.factConsistency);
+    scoreCompleteness.textContent = String(review.scores.completeness);
+    scoreGroundedness.textContent = String(review.scores.groundedness);
+    documentPlan.textContent = final.plan;
+    documentNotice.textContent = final.notice;
+    documentNews.textContent = final.news;
     renderPendingConfirmations(final.pendingConfirmations);
     renderReviewIssues(review);
     selectTab("plan");

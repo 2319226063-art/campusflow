@@ -68,6 +68,37 @@ test("form controls do not transition border color", async (t) => {
   );
 });
 
+test("served CSS uses the darker faint-text token", async (t) => {
+  const baseUrl = await startApp(t);
+  const response = await fetch(`${baseUrl}/styles.css`);
+  const css = await response.text();
+
+  assert.match(css, /--color-faint:\s*#62706B\s*;/i);
+});
+
+test("focus indicators use the solid focus token", async (t) => {
+  const baseUrl = await startApp(t);
+  const response = await fetch(`${baseUrl}/styles.css`);
+  const css = await response.text();
+
+  assert.match(
+    css,
+    /:focus-visible\s*\{[^}]*outline:\s*3px solid var\(--color-focus\)\s*;/s,
+  );
+  assert.doesNotMatch(css, /:focus-visible\s*\{[^}]*color-mix\(/s);
+});
+
+test("secondary model strings wrap without overflowing", async (t) => {
+  const baseUrl = await startApp(t);
+  const response = await fetch(`${baseUrl}/styles.css`);
+  const css = await response.text();
+
+  assert.match(
+    css,
+    /\.pending-panel li,\s*\.issue-meta,\s*\.issue-message,\s*\.issue-correction\s*\{[^}]*overflow-wrap:\s*anywhere\s*;/s,
+  );
+});
+
 test("query variants serve the same exact static routes", async (t) => {
   const baseUrl = await startApp(t);
 
@@ -108,6 +139,41 @@ test("HTML exposes landmarks, labels, and every canonical input control", async 
   for (const legend of ["01 活动事实", "02 时间地点", "03 材料补充", "04 输出要求"]) {
     assert.match(html, new RegExp(`<legend[^>]*>\\s*${legend}`), legend);
   }
+});
+
+test("live announcements sit outside the busy result sheet but inside main", async (t) => {
+  const baseUrl = await startApp(t);
+  const response = await fetch(baseUrl);
+  const html = await response.text();
+  const resultStart = html.indexOf('<section class="sheet result-sheet"');
+  const resultClose = html.indexOf("</section>", resultStart);
+  const announcer = html.indexOf('id="result-announcer"');
+  const mainClose = html.indexOf("</main>");
+
+  assert.ok(resultStart >= 0);
+  assert.ok(resultClose > resultStart);
+  assert.ok(announcer > resultClose);
+  assert.ok(announcer < mainClose);
+});
+
+test("unnamed document containers use neutral div semantics", async (t) => {
+  const baseUrl = await startApp(t);
+  const response = await fetch(baseUrl);
+  const html = await response.text();
+
+  for (const id of ["document-plan", "document-notice", "document-news"]) {
+    assert.match(html, new RegExp(`<div id="${id}"`), id);
+    assert.doesNotMatch(html, new RegExp(`<article id="${id}"`), id);
+  }
+});
+
+test("dynamic issue cards use neutral div semantics", async (t) => {
+  const baseUrl = await startApp(t);
+  const response = await fetch(`${baseUrl}/app.js`);
+  const script = await response.text();
+
+  assert.match(script, /const card = document\.createElement\("div"\)/);
+  assert.doesNotMatch(script, /const card = document\.createElement\("article"\)/);
 });
 
 test("unknown static-looking routes remain JSON 404s", async (t) => {

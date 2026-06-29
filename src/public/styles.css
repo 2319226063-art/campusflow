@@ -5,7 +5,7 @@
   --color-surface-subtle: #F7FAF9;
   --color-ink: #13211D;
   --color-muted: #586761;
-  --color-faint: #7A8984;
+  --color-faint: #62706B;
   --color-line: #CBD8D4;
   --color-primary: #0A6F62;
   --color-primary-strong: #07584E;
@@ -661,6 +661,13 @@ textarea[aria-invalid="true"] {
   padding-left: 1.25em;
 }
 
+.pending-panel li,
+.issue-meta,
+.issue-message,
+.issue-correction {
+  overflow-wrap: anywhere;
+}
+
 .tabs {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -808,7 +815,7 @@ textarea[aria-invalid="true"] {
 }
 
 :focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--color-focus) 28%, transparent);
+  outline: 3px solid var(--color-focus);
   outline-offset: 3px;
 }
 

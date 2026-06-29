@@ -1,7 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const { activityInputFromFormData, reviewAsText } = await import("../src/public/app.js");
+const {
+  activityInputFromFormData,
+  initApp,
+  isValidWorkflowResult,
+  reviewAsText,
+} = await import("../src/public/app.js");
 
 function fakeFormData(values) {
   return {
@@ -10,6 +15,154 @@ function fakeFormData(values) {
     },
   };
 }
+
+function validWorkflowResult(status = "pass") {
+  return {
+    facts: { title: "春日共读分享会" },
+    drafts: { ignored: true },
+    final: {
+      plan: "策划案正文",
+      notice: "活动通知正文",
+      news: "新闻稿正文",
+      pendingConfirmations: ["联系人待确认"],
+      extra: "ignored",
+    },
+    review: {
+      status,
+      scores: {
+        factConsistency: 100,
+        completeness: 95,
+        groundedness: 98,
+        extra: 0,
+      },
+      issues: status === "pass" ? [] : [{
+        severity: "warning",
+        document: "notice",
+        category: "missing",
+        message: "缺少联系人。",
+        correction: "补充联系人或标注待确认。",
+        extra: "ignored",
+      }],
+      extra: "ignored",
+    },
+    extra: "ignored",
+  };
+}
+
+test("isValidWorkflowResult accepts complete pass and revision payloads with extra keys", () => {
+  assert.equal(isValidWorkflowResult(validWorkflowResult("pass")), true);
+  assert.equal(isValidWorkflowResult(validWorkflowResult("needs_revision")), true);
+});
+
+test("isValidWorkflowResult rejects empty or missing final documents", () => {
+  for (const field of ["plan", "notice", "news"]) {
+    const blank = validWorkflowResult();
+    blank.final[field] = " \n ";
+    assert.equal(isValidWorkflowResult(blank), false, `blank ${field}`);
+
+    const missing = validWorkflowResult();
+    delete missing.final[field];
+    assert.equal(isValidWorkflowResult(missing), false, `missing ${field}`);
+  }
+});
+
+test("isValidWorkflowResult rejects invalid statuses, scores, issues, and confirmations", () => {
+  const invalidPayloads = [];
+
+  for (const status of ["approved", "", null]) {
+    const value = validWorkflowResult();
+    value.review.status = status;
+    invalidPayloads.push(value);
+  }
+
+  for (const [score, field] of [
+    [null, "scores object"],
+    [-1, "negative score"],
+    [101, "oversized score"],
+    [99.5, "decimal score"],
+    ["100", "string score"],
+  ]) {
+    const value = validWorkflowResult();
+    if (score === null) {
+      value.review.scores = null;
+    } else {
+      value.review.scores.factConsistency = score;
+    }
+    invalidPayloads.push([value, field]);
+  }
+  const missingScore = validWorkflowResult();
+  delete missingScore.review.scores.completeness;
+  invalidPayloads.push([missingScore, "missing score"]);
+
+  for (const [field, invalid] of [
+    ["severity", "critical"],
+    ["document", "summary"],
+    ["category", "grammar"],
+    ["message", "   "],
+    ["correction", ""],
+  ]) {
+    const value = validWorkflowResult("needs_revision");
+    value.review.issues[0][field] = invalid;
+    invalidPayloads.push([value, `invalid issue ${field}`]);
+  }
+  const invalidIssues = validWorkflowResult();
+  invalidIssues.review.issues = null;
+  invalidPayloads.push([invalidIssues, "issues array"]);
+
+  const invalidConfirmations = validWorkflowResult();
+  invalidConfirmations.final.pendingConfirmations = "待确认";
+  invalidPayloads.push([invalidConfirmations, "confirmations array"]);
+  const blankConfirmation = validWorkflowResult();
+  blankConfirmation.final.pendingConfirmations = ["有效", "   "];
+  invalidPayloads.push([blankConfirmation, "blank confirmation"]);
+
+  invalidPayloads.forEach((entry, index) => {
+    const [value, label] = Array.isArray(entry) ? entry : [entry, `case ${index}`];
+    assert.equal(isValidWorkflowResult(value), false, label);
+  });
+});
+
+test("isValidWorkflowResult rejects non-objects without mutating valid input", () => {
+  for (const value of [null, [], "result", 42]) {
+    assert.equal(isValidWorkflowResult(value), false);
+  }
+
+  const value = validWorkflowResult("needs_revision");
+  const snapshot = structuredClone(value);
+  assert.equal(isValidWorkflowResult(value), true);
+  assert.deepEqual(value, snapshot);
+});
+
+test("initApp exits safely when required DOM nodes are missing", () => {
+  const hadDocument = Object.hasOwn(globalThis, "document");
+  const originalDocument = globalThis.document;
+  let listenerAttempts = 0;
+  globalThis.document = {
+    getElementById() {
+      return null;
+    },
+    querySelector() {
+      return null;
+    },
+    querySelectorAll() {
+      return [];
+    },
+    addEventListener() {
+      listenerAttempts += 1;
+    },
+  };
+
+  try {
+    assert.doesNotThrow(() => initApp());
+    assert.equal(listenerAttempts, 0);
+  } finally {
+    if (hadDocument) {
+      globalThis.document = originalDocument;
+    } else {
+      delete globalThis.document;
+    }
+  }
+});
 
 test("activityInputFromFormData maps every field to the canonical API contract", () => {
   const values = {

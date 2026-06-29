@@ -18,7 +18,7 @@
 --color-surface-subtle: #F7FAF9;
 --color-ink: #13211D;
 --color-muted: #586761;
---color-faint: #7A8984;
+--color-faint: #62706B;
 --color-line: #CBD8D4;
 --color-primary: #0A6F62;
 --color-primary-strong: #07584E;
