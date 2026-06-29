@@ -77,6 +77,13 @@ test("review instructions constrain completed-event news to supported past facts
   assert.match(reviewInstructions, /不得虚构.*现场效果.*活动成果/s);
 });
 
+test("review instructions keep planned revised news in pre-event tense and resolve every issue", () => {
+  assert.match(reviewInstructions, /eventStatus.*planned.*revised\.news/s);
+  assert.match(reviewInstructions, /新闻稿预案/);
+  assert.match(reviewInstructions, /不得使用.*顺利开展.*圆满结束/s);
+  assert.match(reviewInstructions, /issues.*revised.*逐项完成/s);
+});
+
 test("factsAsInput pretty-prints exact Unicode facts without drafts when omitted", () => {
   const facts = {
     title: "“春日·共读”分享会",
