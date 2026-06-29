@@ -148,6 +148,7 @@ export function initApp() {
   const announcer = document.getElementById("result-announcer");
   const errorMessage = document.getElementById("error-message");
   const copyButton = document.getElementById("copy-button");
+  const exportButton = document.getElementById("export-button");
   const states = {
     empty: document.getElementById("empty-state"),
     loading: document.getElementById("loading-state"),
@@ -180,6 +181,7 @@ export function initApp() {
     announcer,
     errorMessage,
     copyButton,
+    exportButton,
     reviewStatus,
     scoreConsistency,
     scoreCompleteness,
@@ -437,6 +439,40 @@ export function initApp() {
       announcer.textContent = "当前内容已复制。";
     } catch {
       announcer.textContent = "复制失败，请选中文稿后手动复制。";
+    }
+  });
+
+  exportButton.addEventListener("click", async () => {
+    if (!latestResult || exportButton.disabled) {
+      return;
+    }
+
+    exportButton.disabled = true;
+    exportButton.textContent = "正在导出…";
+    try {
+      const response = await fetch("/api/export", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(latestResult),
+      });
+      if (!response.ok) {
+        throw new Error("Export failed");
+      }
+
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "CampusFlow-校园活动材料.doc";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      announcer.textContent = "Word 文档已开始下载。";
+    } catch {
+      announcer.textContent = "Word 导出失败，请先复制页面内容或稍后重试。";
+    } finally {
+      exportButton.disabled = false;
+      exportButton.textContent = "导出 Word";
     }
   });
 

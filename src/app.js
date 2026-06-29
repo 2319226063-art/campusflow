@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 
 import { handleGeneration } from "./routes/generation.js";
+import { handleExport } from "./routes/export.js";
 
 function preloadAsset(relativePath, contentType) {
   try {
@@ -23,6 +24,10 @@ const STATIC_ASSETS = new Map([
 
 function unavailableWorkflow() {
   throw new Error("Generation workflow is not configured");
+}
+
+function unavailableExporter() {
+  throw new Error("Word export is not configured");
 }
 
 function finishGenerationFailure(response) {
@@ -75,7 +80,10 @@ function sendStatic(response, asset) {
   response.end(asset.content);
 }
 
-export function createApp({ runWorkflow = unavailableWorkflow } = {}) {
+export function createApp({
+  runWorkflow = unavailableWorkflow,
+  exportBundle = unavailableExporter,
+} = {}) {
   return function handleRequest(request, response) {
     response.setHeader("content-type", "application/json; charset=utf-8");
     const pathname = originFormPath(request.url);
@@ -94,6 +102,15 @@ export function createApp({ runWorkflow = unavailableWorkflow } = {}) {
     if (request.method === "POST" && pathname === "/api/generate") {
       void handleGeneration(request, response, runWorkflow).catch(() => {
         finishGenerationFailure(response);
+      });
+      return;
+    }
+
+    if (request.method === "POST" && pathname === "/api/export") {
+      void handleExport(request, response, exportBundle).catch(() => {
+        if (!response.writableEnded) {
+          response.destroy();
+        }
       });
       return;
     }

@@ -152,6 +152,33 @@ test("HTML exposes landmarks, labels, and every canonical input control", async 
   }
 });
 
+test("successful results expose an enabled Word export action", async (t) => {
+  const baseUrl = await startApp(t);
+  const [htmlResponse, scriptResponse] = await Promise.all([
+    fetch(baseUrl),
+    fetch(`${baseUrl}/app.js`),
+  ]);
+  const html = await htmlResponse.text();
+  const script = await scriptResponse.text();
+
+  assert.match(html, /<button[^>]+id="export-button"[^>]*>导出 Word<\/button>/);
+  assert.doesNotMatch(html, /id="export-button"[^>]+disabled/);
+  assert.match(script, /fetch\("\/api\/export"/);
+  assert.match(script, /CampusFlow-校园活动材料\.doc/);
+});
+
+test("enabled Word export is visually distinct from the copy action", async (t) => {
+  const baseUrl = await startApp(t);
+  const response = await fetch(`${baseUrl}/styles.css`);
+  const css = await response.text();
+
+  assert.match(
+    css,
+    /\.secondary-button\s*\{[^}]*background:\s*var\(--color-primary\)\s*;[^}]*color:\s*var\(--color-surface\)\s*;/s,
+  );
+  assert.match(css, /\.secondary-button:hover:not\(:disabled\)/);
+});
+
 test("live announcements sit outside the busy result sheet but inside main", async (t) => {
   const baseUrl = await startApp(t);
   const response = await fetch(baseUrl);
