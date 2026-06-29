@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { connect } from "node:net";
 
 import { createApp } from "../src/app.js";
+import { ActivityValidationError } from "../src/domain/activity.js";
 import { runCampusFlow } from "../src/services/orchestrator.js";
 import { startTestServer } from "./helpers/server.js";
 
@@ -25,6 +27,32 @@ function jsonObjectWithByteLength(byteLength) {
   const body = `${prefix}${"x".repeat(byteLength - Buffer.byteLength(prefix + suffix))}${suffix}`;
   assert.equal(Buffer.byteLength(body), byteLength);
   return body;
+}
+
+async function sendRawHttp(baseUrl, requestTarget) {
+  const url = new URL(baseUrl);
+  const socket = connect(Number(url.port), url.hostname);
+  socket.setEncoding("utf8");
+  socket.setTimeout(1000, () => socket.destroy(new Error("raw HTTP request timed out")));
+  let responseText = "";
+  socket.on("data", (chunk) => {
+    responseText += chunk;
+  });
+
+  await once(socket, "connect");
+  const ended = once(socket, "end");
+  socket.write([
+    `POST ${requestTarget} HTTP/1.1`,
+    `Host: ${url.host}`,
+    "Content-Type: application/json",
+    "Content-Length: 2",
+    "Connection: close",
+    "",
+    "{}",
+  ].join("\r\n"));
+  await ended;
+  socket.destroy();
+  return responseText;
 }
 
 test("POST /api/generate passes parsed JSON to the workflow exactly once", async (t) => {
@@ -107,6 +135,30 @@ test("malformed, empty, and non-object JSON never call the workflow", async (t) 
   assert.equal(calls, 0);
 });
 
+test("malformed UTF-8 in a JSON-like byte body is rejected", async (t) => {
+  let calls = 0;
+  const baseUrl = await startApp(t, () => {
+    calls += 1;
+    return { unexpected: true };
+  });
+  const body = Buffer.concat([
+    Buffer.from('{"title":"'),
+    Buffer.from([0xc3, 0x28]),
+    Buffer.from('"}'),
+  ]);
+
+  const response = await fetch(`${baseUrl}/api/generate`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body,
+  });
+
+  assert.equal(response.status, 400);
+  assertJson(response);
+  assert.equal((await response.json()).code, "INVALID_JSON");
+  assert.equal(calls, 0);
+});
+
 test("a valid 65536-byte JSON object is accepted", async (t) => {
   let calls = 0;
   const body = jsonObjectWithByteLength(65536);
@@ -184,6 +236,39 @@ test("sync throws and async rejections return a generic 502 without secrets", as
   });
 });
 
+test("unexpected failures inside error handling receive a terminal generic 502", async (t) => {
+  const secret = "hostile-issue-secret";
+  const validationError = new ActivityValidationError([]);
+  Object.defineProperty(validationError, "issues", {
+    get() {
+      throw new Error(secret);
+    },
+  });
+  const unhandled = [];
+  const captureRejection = (error) => unhandled.push(error);
+  process.on("unhandledRejection", captureRejection);
+  t.after(() => process.removeListener("unhandledRejection", captureRejection));
+  const baseUrl = await startApp(t, () => {
+    throw validationError;
+  });
+
+  const response = await fetch(`${baseUrl}/api/generate`, {
+    method: "POST",
+    body: "{}",
+    signal: AbortSignal.timeout(250),
+  });
+  const text = await response.text();
+
+  assert.equal(response.status, 502);
+  assertJson(response);
+  assert.deepEqual(JSON.parse(text), {
+    code: "GENERATION_FAILED",
+    message: "AI生成或审核失败，请稍后重试。",
+  });
+  assert.equal(text.includes(secret), false);
+  assert.deepEqual(unhandled, []);
+});
+
 test("query strings match the generation route", async (t) => {
   let calls = 0;
   const baseUrl = await startApp(t, (input) => {
@@ -200,6 +285,30 @@ test("query strings match the generation route", async (t) => {
   assertJson(response);
   assert.deepEqual(await response.json(), { received: "活动" });
   assert.equal(calls, 1);
+});
+
+test("non-literal request targets cannot normalize into the generation route", async (t) => {
+  let calls = 0;
+  const baseUrl = await startApp(t, () => {
+    calls += 1;
+    return { unexpected: true };
+  });
+  const requestTargets = [
+    "//evil.example/api/generate",
+    "/api\\generate",
+    "http://evil.example/api/generate",
+    "/api/%2e%2e/api/generate",
+  ];
+
+  for (const target of requestTargets) {
+    const rawResponse = await sendRawHttp(baseUrl, target);
+    const separator = rawResponse.indexOf("\r\n\r\n");
+    const body = rawResponse.slice(separator + 4);
+
+    assert.match(rawResponse, /^HTTP\/1\.1 404 /, target);
+    assert.deepEqual(JSON.parse(body), { error: "Not found" }, target);
+  }
+  assert.equal(calls, 0);
 });
 
 test("wrong methods and paths remain JSON 404s without calling the workflow", async (t) => {

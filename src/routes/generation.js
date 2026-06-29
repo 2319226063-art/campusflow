@@ -1,6 +1,9 @@
+import { TextDecoder } from "node:util";
+
 import { ActivityValidationError } from "../domain/activity.js";
 
 const BODY_LIMIT = 65536;
+const UTF8_DECODER = new TextDecoder("utf-8", { fatal: true });
 
 function sendJson(response, statusCode, payload) {
   response.statusCode = statusCode;
@@ -76,7 +79,7 @@ export async function handleGeneration(request, response, runWorkflow) {
     if (bodyResult.invalid || bodyResult.body.length === 0) {
       throw new SyntaxError("Invalid JSON body");
     }
-    input = JSON.parse(bodyResult.body.toString("utf8"));
+    input = JSON.parse(UTF8_DECODER.decode(bodyResult.body));
     if (input === null || typeof input !== "object" || Array.isArray(input)) {
       throw new SyntaxError("Expected a JSON object");
     }
