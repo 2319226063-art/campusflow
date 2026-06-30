@@ -11,41 +11,38 @@
   <body>
     <a class="skip-link" href="#main-content">跳到主要内容</a>
 
+    <div class="notice-bar">事实只录入一次 · 缺失信息明确待确认 · 发布前仍需人工复核</div>
     <header class="app-header">
       <div class="masthead">
         <a class="brand" href="/" aria-label="青稿 CampusFlow 首页">
-          <span class="brand-mark" aria-hidden="true">青</span>
-          <span>
-            <strong>青稿</strong>
-            <small>校园材料工作台</small>
-          </span>
+          <strong>青稿</strong>
+          <small>CAMPUSFLOW</small>
         </a>
-        <p class="privacy-note">密钥仅保存在本地服务端</p>
+        <button id="start-work-button" class="start-work-button" type="button">开始工作</button>
       </div>
-
-      <ol class="process-rail process-rail--header" aria-label="材料处理流程">
-        <li data-process-step="facts" data-state="current">
-          <span>01</span>
-          <strong>事实卡</strong>
-        </li>
-        <li data-process-step="generate" data-state="upcoming">
-          <span>02</span>
-          <strong>生成</strong>
-        </li>
-        <li data-process-step="review" data-state="upcoming">
-          <span>03</span>
-          <strong>审核</strong>
-        </li>
-      </ol>
     </header>
 
     <main id="main-content" tabindex="-1">
-      <section class="work-intro" aria-labelledby="page-title">
-        <h1 id="page-title">把一场活动，写成三份一致材料</h1>
-        <p>活动事实只填一次；缺失信息会明确标为“待确认”。系统先生成策划案、活动通知和新闻稿，再执行一次一致性审核。</p>
+      <section class="brand-hero" aria-labelledby="page-title">
+        <div class="brand-hero-copy">
+          <h1 id="page-title">
+            <button id="hero-start-button" class="hero-start-button" type="button" aria-label="青稿，进入工作区">
+              <span>青</span><span>稿</span>
+            </button>
+          </h1>
+          <p>CAMPUSFLOW</p>
+        </div>
       </section>
 
-      <div class="workspace-grid">
+      <section class="workspace-section" id="workspace" aria-labelledby="workspace-title">
+        <div class="workspace-title">
+          <h2 id="workspace-title">
+            <span class="workspace-title-main">青稿</span>
+            <span class="workspace-title-sub">CAMPUSFLOW</span>
+          </h2>
+        </div>
+
+        <div class="workspace-grid">
         <section class="sheet form-sheet" aria-labelledby="form-title">
           <div class="sheet-heading">
             <div>
@@ -275,7 +272,8 @@
 
         </section>
         <p id="result-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></p>
-      </div>
+        </div>
+      </section>
     </main>
   </body>
 </html>

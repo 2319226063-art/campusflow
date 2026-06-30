@@ -141,6 +141,9 @@ export function reviewAsText(review) {
 
 export function initApp() {
   const form = document.getElementById("activity-form");
+  const workspace = document.getElementById("workspace");
+  const startWorkButton = document.getElementById("start-work-button");
+  const heroStartButton = document.getElementById("hero-start-button");
   const generateButton = document.getElementById("generate-button");
   const resultSheet = document.querySelector(".result-sheet");
   const resultTitle = document.getElementById("result-title");
@@ -174,6 +177,9 @@ export function initApp() {
   const reviewIssues = document.getElementById("review-issues");
   const requiredNodes = [
     form,
+    workspace,
+    startWorkButton,
+    heroStartButton,
     generateButton,
     resultSheet,
     resultTitle,
@@ -211,6 +217,17 @@ export function initApp() {
   if (!tabsAreValid) {
     return;
   }
+
+  const scrollToWorkspace = () => {
+    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    workspace.scrollIntoView({
+      behavior: reducedMotion ? "auto" : "smooth",
+      block: "start",
+    });
+  };
+
+  startWorkButton.addEventListener("click", scrollToWorkspace);
+  heroStartButton.addEventListener("click", scrollToWorkspace);
 
   const pathToFieldId = {
     title: "title",
