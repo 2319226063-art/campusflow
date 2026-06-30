@@ -973,7 +973,12 @@ main {
 .workspace-section {
   scroll-margin-top: 20px;
   padding: 70px 24px 96px;
-  background: var(--color-canvas);
+  background-color: var(--color-canvas);
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(11, 11, 11, 0.035) 0 1px,
+    transparent 1px 22px
+  );
 }
 
 .workspace-title,

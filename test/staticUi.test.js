@@ -67,6 +67,23 @@ test("workspace wordmark uses one line box bottom without an English offset", as
   assert.match(css, /\.workspace-title-sub\s*\{[^}]*padding-bottom:\s*0\s*;/s);
 });
 
+test("workspace canvas uses a restrained low-opacity diagonal line texture", async (t) => {
+  const baseUrl = await startApp(t);
+  const response = await fetch(`${baseUrl}/styles.css`);
+  const css = await response.text();
+
+  assert.match(
+    css,
+    /\.workspace-section\s*\{[^}]*background-color:\s*var\(--color-canvas\)\s*;/s,
+  );
+  assert.match(
+    css,
+    /\.workspace-section\s*\{[^}]*background-image:\s*repeating-linear-gradient\(/s,
+  );
+  assert.match(css, /\.workspace-section\s*\{[^}]*rgba\(11,\s*11,\s*11,\s*0\.035\)/s);
+  assert.match(css, /\.workspace-section\s*\{[^}]*transparent\s*1px\s*22px/s);
+});
+
 test("approved score layout uses centered tabular numerals", async (t) => {
   const baseUrl = await startApp(t);
   const response = await fetch(`${baseUrl}/styles.css`);
