@@ -20,6 +20,7 @@ const STATIC_ASSETS = new Map([
   ["/index.html", INDEX_ASSET],
   ["/styles.css", preloadAsset("./public/styles.css", "text/css; charset=utf-8")],
   ["/app.js", preloadAsset("./public/app.js", "text/javascript; charset=utf-8")],
+  ["/assets/campus-student.png", preloadAsset("./public/assets/campus-student.png", "image/png")],
 ]);
 
 function unavailableWorkflow() {
@@ -29,6 +30,12 @@ function unavailableWorkflow() {
 function unavailableExporter() {
   throw new Error("Word export is not configured");
 }
+
+const permissiveGenerationGuard = Object.freeze({
+  check() {
+    return { allowed: true };
+  },
+});
 
 function finishGenerationFailure(response) {
   if (response.destroyed || response.writableEnded) {
@@ -80,9 +87,19 @@ function sendStatic(response, asset) {
   response.end(asset.content);
 }
 
+function sendGenerationGuardFailure(response, result) {
+  response.statusCode = result.statusCode;
+  response.setHeader("content-type", "application/json; charset=utf-8");
+  if (result.statusCode === 429 && Number.isSafeInteger(result.retryAfter)) {
+    response.setHeader("retry-after", String(result.retryAfter));
+  }
+  response.end(JSON.stringify({ code: result.code, message: result.message }));
+}
+
 export function createApp({
   runWorkflow = unavailableWorkflow,
   exportBundle = unavailableExporter,
+  generationGuard = permissiveGenerationGuard,
 } = {}) {
   return function handleRequest(request, response) {
     response.setHeader("content-type", "application/json; charset=utf-8");
@@ -100,6 +117,11 @@ export function createApp({
     }
 
     if (request.method === "POST" && pathname === "/api/generate") {
+      const guardResult = generationGuard.check(request);
+      if (!guardResult.allowed) {
+        sendGenerationGuardFailure(response, guardResult);
+        return;
+      }
       void handleGeneration(request, response, runWorkflow).catch(() => {
         finishGenerationFailure(response);
       });

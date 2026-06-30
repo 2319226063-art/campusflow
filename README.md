@@ -1,5 +1,23 @@
 # 青稿 CampusFlow
 
+## 公网部署（Render）
+
+1. 将仓库上传到 GitHub，并在 Render 创建 **Web Service**。
+2. Build Command 使用 `npm install`，Start Command 使用 `npm start`。
+3. 在 Render 的 Environment 页面设置以下变量，不要把真实值写入仓库：
+
+   ```dotenv
+   OPENAI_API_KEY=你的_OpenAI_API_Key
+   ACCESS_CODE=你提供给体验者的访问码
+   OPENAI_MODEL=gpt-5.4-mini
+   RATE_LIMIT_MAX=5
+   RATE_LIMIT_WINDOW_MS=3600000
+   ```
+
+Render 会自动提供 `PORT`，无需手动填写。公开访问者每次生成都需要输入访问码；每个 IP 默认每小时最多生成 5 次。限流数据只保存在当前 Node.js 实例内存中，服务重启后会清空；如果以后扩展为多个实例，应改用 Redis 等共享存储。
+
+公开网站的 AI 调用费用由站点所有者承担。请在 OpenAI 账户中设置用量预算和告警，不要公开 `.env`、API Key 或 Render 环境变量截图。
+
 ## 项目简介
 
 青稿 CampusFlow 是一个面向校园活动材料场景的个人实践项目。用户只填写一次活动事实，系统生成策划案、活动通知和新闻稿，再通过第二次模型调用检查三份材料中的事实冲突、遗漏、无依据内容、语气、长度与时态，并返回完整修正版。
@@ -37,8 +55,11 @@
 
    ```dotenv
    OPENAI_API_KEY=你的_API_Key
+   ACCESS_CODE=你自己设置的访问码
    OPENAI_MODEL=gpt-5.4-mini
    PORT=3000
+   RATE_LIMIT_MAX=5
+   RATE_LIMIT_WINDOW_MS=3600000
    ```
 
 `.env` 已被 Git 忽略，不应截图、提交或发送给他人。API Key 只由本地 Node.js 服务读取，浏览器页面不会收到 Key。活动事实和生成请求会通过本地服务发送到 OpenAI API 处理，因此不要输入不应交给外部模型处理的敏感信息。

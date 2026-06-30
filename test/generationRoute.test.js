@@ -17,6 +17,15 @@ async function startApp(t, runWorkflow) {
   return baseUrl;
 }
 
+async function startProtectedApp(t, generationGuard, runWorkflow) {
+  const { server, baseUrl } = await startTestServer(createApp({ generationGuard, runWorkflow }));
+  t.after(async () => {
+    server.close();
+    await once(server, "close");
+  });
+  return baseUrl;
+}
+
 function assertJson(response) {
   assert.equal(response.headers.get("content-type"), "application/json; charset=utf-8");
 }
@@ -74,6 +83,69 @@ test("POST /api/generate passes parsed JSON to the workflow exactly once", async
   assertJson(response);
   assert.deepEqual(await response.json(), result);
   assert.deepEqual(calls, [input]);
+});
+
+test("generation guard rejects before reading input or calling the workflow", async (t) => {
+  let workflowCalls = 0;
+  const checks = [];
+  const generationGuard = {
+    check(request) {
+      checks.push(request.headers["x-campusflow-access-code"]);
+      return {
+        allowed: false,
+        statusCode: 401,
+        code: "INVALID_ACCESS_CODE",
+        message: "访问码不正确，请重新输入。",
+      };
+    },
+  };
+  const baseUrl = await startProtectedApp(t, generationGuard, () => {
+    workflowCalls += 1;
+    return { unexpected: true };
+  });
+
+  const response = await fetch(`${baseUrl}/api/generate`, {
+    method: "POST",
+    headers: { "x-campusflow-access-code": "wrong" },
+    body: "not-json",
+  });
+
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), {
+    code: "INVALID_ACCESS_CODE",
+    message: "访问码不正确，请重新输入。",
+  });
+  assert.deepEqual(checks, ["wrong"]);
+  assert.equal(workflowCalls, 0);
+});
+
+test("rate-limited generation returns Retry-After without calling the workflow", async (t) => {
+  let workflowCalls = 0;
+  const generationGuard = {
+    check() {
+      return {
+        allowed: false,
+        statusCode: 429,
+        code: "RATE_LIMITED",
+        message: "请求过于频繁，请稍后再试。",
+        retryAfter: 120,
+      };
+    },
+  };
+  const baseUrl = await startProtectedApp(t, generationGuard, () => {
+    workflowCalls += 1;
+    return { unexpected: true };
+  });
+
+  const response = await fetch(`${baseUrl}/api/generate`, {
+    method: "POST",
+    body: "{}",
+  });
+
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get("retry-after"), "120");
+  assert.equal((await response.json()).code, "RATE_LIMITED");
+  assert.equal(workflowCalls, 0);
 });
 
 test("canonical activity validation errors return only safe issues", async (t) => {

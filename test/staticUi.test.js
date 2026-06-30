@@ -36,7 +36,7 @@ test("approved editorial shell replaces the old process header and intro", async
 
   assert.match(html, /class="notice-bar"/);
   assert.match(html, /id="start-work-button"/);
-  assert.match(html, /class="brand-hero"/);
+  assert.match(html, /class="brand-hero(?:\s[^"]*)?"/);
   assert.match(html, /id="hero-start-button"/);
   assert.match(html, /class="workspace-section"[^>]+id="workspace"/);
   assert.match(html, /class="workspace-title-main">青稿</);
@@ -107,6 +107,50 @@ test("formal page contains no continuous decorative animation", async (t) => {
   assert.doesNotMatch(css, /@keyframes\s+(orbitSpin|globeFloat)/);
 });
 
+test("hero exposes an accessible campus character and spotlight layers", async (t) => {
+  const baseUrl = await startApp(t);
+  const response = await fetch(baseUrl);
+  const html = await response.text();
+
+  assert.match(html, /class="campus-character"/);
+  assert.match(html, /class="campus-character__image"/);
+  assert.match(html, /class="hero-spotlight-layer"[^>]+aria-hidden="true"/);
+  assert.match(html, /class="campus-character"[^>]+role="button"/);
+  assert.match(html, /class="campus-character"[^>]+tabindex="0"/);
+  assert.match(html, /class="campus-character"[^>]+aria-label="校园学生交互插画"/);
+});
+
+test("hero interaction supports pointer keyboard touch and motion preferences", async (t) => {
+  const baseUrl = await startApp(t);
+  const response = await fetch(`${baseUrl}/app.js`);
+  const script = await response.text();
+
+  for (const contract of [
+    "initHeroInteraction",
+    "pointermove",
+    "pointerenter",
+    "pointerleave",
+    "keydown",
+    "matchMedia",
+    "--pointer-x",
+    "data-spotlight-active",
+  ]) {
+    assert.match(script, new RegExp(contract), contract);
+  }
+});
+
+test("hero styles provide spotlight cursor responsive and reduced-motion states", async (t) => {
+  const baseUrl = await startApp(t);
+  const response = await fetch(`${baseUrl}/styles.css`);
+  const css = await response.text();
+
+  assert.match(css, /\.brand-hero--interactive/);
+  assert.match(css, /\.hero-cursor/);
+  assert.match(css, /clip-path:\s*circle\(/);
+  assert.match(css, /@media\s*\(hover:\s*none\)/);
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+});
+
 test("static CSS and JavaScript use exact UTF-8 MIME types", async (t) => {
   const baseUrl = await startApp(t);
   const assets = [
@@ -122,6 +166,16 @@ test("static CSS and JavaScript use exact UTF-8 MIME types", async (t) => {
     assert.equal(response.headers.get("content-type"), contentType);
     assert.match(body, contentPattern);
   }
+});
+
+test("campus character image is served as a PNG asset", async (t) => {
+  const baseUrl = await startApp(t);
+  const response = await fetch(`${baseUrl}/assets/campus-student.png`);
+  const body = await response.arrayBuffer();
+
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-type"), "image/png");
+  assert.ok(body.byteLength > 1000);
 });
 
 test("selected tabs do not add decorative elevation", async (t) => {
@@ -152,6 +206,32 @@ test("served CSS uses the darker faint-text token", async (t) => {
   const css = await response.text();
 
   assert.match(css, /--color-faint:\s*#62706B\s*;/i);
+});
+
+test("semantic green tokens are not used as text colors", async (t) => {
+  const baseUrl = await startApp(t);
+  const response = await fetch(`${baseUrl}/styles.css`);
+  const css = await response.text();
+
+  assert.doesNotMatch(
+    css,
+    /(?:^|\n)\s*color:\s*var\(--color-(?:primary|primary-strong|success)\)\s*;/,
+  );
+});
+
+test("process rail status circles use black instead of green", async (t) => {
+  const baseUrl = await startApp(t);
+  const response = await fetch(`${baseUrl}/styles.css`);
+  const css = await response.text();
+
+  assert.match(
+    css,
+    /\.process-rail li\[data-state="current"\] span\s*\{[^}]*border-color:\s*var\(--color-ink\)\s*;[^}]*background:\s*var\(--color-ink\)\s*;/s,
+  );
+  assert.match(
+    css,
+    /\.process-rail li\[data-state="complete"\] span\s*\{[^}]*border-color:\s*var\(--color-ink\)\s*;[^}]*background:\s*var\(--color-ink\)\s*;/s,
+  );
 });
 
 test("focus indicators use the solid focus token", async (t) => {
@@ -228,6 +308,35 @@ test("HTML exposes landmarks, labels, and every canonical input control", async 
   for (const legend of ["01 活动事实", "02 时间地点", "03 材料补充", "04 输出要求"]) {
     assert.match(html, new RegExp(`<legend[^>]*>\\s*${legend}`), legend);
   }
+});
+
+test("generation form collects a protected access code outside the activity payload", async (t) => {
+  const baseUrl = await startApp(t);
+  const [htmlResponse, scriptResponse] = await Promise.all([
+    fetch(baseUrl),
+    fetch(`${baseUrl}/app.js`),
+  ]);
+  const html = await htmlResponse.text();
+  const script = await scriptResponse.text();
+
+  assert.match(
+    html,
+    /<input[^>]+id="accessCode"[^>]+type="password"[^>]+required[^>]+autocomplete="current-password"/,
+  );
+  assert.match(html, /<label[^>]+for="accessCode"/);
+  assert.match(script, /"x-campusflow-access-code":\s*accessCode\.value/);
+  assert.doesNotMatch(script, /accessCode:\s*formValue\(/);
+});
+
+test("access-code and rate-limit failures use safe focused feedback", async (t) => {
+  const baseUrl = await startApp(t);
+  const response = await fetch(`${baseUrl}/app.js`);
+  const script = await response.text();
+
+  assert.match(script, /payload\?\.code === "INVALID_ACCESS_CODE"/);
+  assert.match(script, /accessCode\.setAttribute\("aria-invalid", "true"\)/);
+  assert.match(script, /accessCode\.focus\(\)/);
+  assert.match(script, /payload\?\.code === "RATE_LIMITED"/);
 });
 
 test("successful results expose an enabled Word export action", async (t) => {

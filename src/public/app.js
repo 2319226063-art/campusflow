@@ -139,12 +139,95 @@ export function reviewAsText(review) {
   return lines.join("\n").trim();
 }
 
+export function initHeroInteraction() {
+  const hero = document.querySelector(".brand-hero--interactive");
+  const character = document.querySelector(".campus-character:not(.campus-character--mirror)");
+  if (!hero || !character) {
+    return;
+  }
+
+  const hoverQuery = window.matchMedia?.("(hover: hover) and (pointer: fine)");
+  const motionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  let toggledByTouch = false;
+
+  const setActive = (active) => {
+    hero.setAttribute("data-spotlight-active", String(active));
+    character.setAttribute("aria-pressed", String(active));
+  };
+
+  const toggleActive = () => {
+    const active = hero.getAttribute("data-spotlight-active") !== "true";
+    toggledByTouch = active;
+    setActive(active);
+  };
+
+  hero.addEventListener("pointermove", (event) => {
+    const bounds = hero.getBoundingClientRect();
+    const x = Math.max(0, Math.min(bounds.width, event.clientX - bounds.left));
+    const y = Math.max(0, Math.min(bounds.height, event.clientY - bounds.top));
+    hero.style.setProperty("--pointer-x", `${x}px`);
+    hero.style.setProperty("--pointer-y", `${y}px`);
+
+    if (hoverQuery?.matches && !motionQuery?.matches) {
+      const offsetX = ((x / bounds.width) - 0.5) * 12;
+      const offsetY = ((y / bounds.height) - 0.5) * 8;
+      hero.style.setProperty("--parallax-x", `${offsetX.toFixed(2)}px`);
+      hero.style.setProperty("--parallax-y", `${offsetY.toFixed(2)}px`);
+    }
+  });
+
+  hero.addEventListener("pointerenter", () => {
+    hero.setAttribute("data-pointer-inside", "true");
+  });
+
+  hero.addEventListener("pointerleave", () => {
+    hero.removeAttribute("data-pointer-inside");
+    hero.style.setProperty("--parallax-x", "0px");
+    hero.style.setProperty("--parallax-y", "0px");
+    toggledByTouch = false;
+    setActive(false);
+  });
+
+  character.addEventListener("pointerenter", () => {
+    if (hoverQuery?.matches) {
+      setActive(true);
+    }
+  });
+
+  character.addEventListener("pointerleave", () => {
+    if (hoverQuery?.matches && !toggledByTouch) {
+      setActive(false);
+    }
+  });
+
+  character.addEventListener("click", () => {
+    if (!hoverQuery?.matches) {
+      toggleActive();
+    }
+  });
+
+  character.addEventListener("focus", () => setActive(true));
+  character.addEventListener("blur", () => {
+    if (!toggledByTouch) {
+      setActive(false);
+    }
+  });
+  character.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      toggleActive();
+    }
+  });
+}
+
 export function initApp() {
   const form = document.getElementById("activity-form");
   const workspace = document.getElementById("workspace");
   const startWorkButton = document.getElementById("start-work-button");
   const heroStartButton = document.getElementById("hero-start-button");
   const generateButton = document.getElementById("generate-button");
+  const accessCode = document.getElementById("accessCode");
+  const accessCodeError = document.getElementById("accessCode-error");
   const resultSheet = document.querySelector(".result-sheet");
   const resultTitle = document.getElementById("result-title");
   const resultStatusLabel = document.getElementById("result-status-label");
@@ -181,6 +264,8 @@ export function initApp() {
     startWorkButton,
     heroStartButton,
     generateButton,
+    accessCode,
+    accessCodeError,
     resultSheet,
     resultTitle,
     resultStatusLabel,
@@ -508,7 +593,10 @@ export function initApp() {
     try {
       const response = await fetch("/api/generate", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          "x-campusflow-access-code": accessCode.value,
+        },
         body: JSON.stringify(activityInputFromFormData(new FormData(form))),
       });
       let payload = null;
@@ -522,6 +610,17 @@ export function initApp() {
         const safeMessage = typeof payload?.message === "string"
           ? payload.message
           : "材料暂时无法生成。";
+        if (payload?.code === "INVALID_ACCESS_CODE") {
+          accessCode.setAttribute("aria-invalid", "true");
+          accessCodeError.textContent = safeMessage;
+          showError(safeMessage);
+          accessCode.focus();
+          return;
+        }
+        if (payload?.code === "RATE_LIMITED") {
+          showError(safeMessage);
+          return;
+        }
         showError(safeMessage);
         if (payload?.code === "INVALID_ACTIVITY_INPUT") {
           applyServerIssues(payload.issues);
@@ -544,5 +643,6 @@ export function initApp() {
 }
 
 if (typeof document !== "undefined") {
+  initHeroInteraction();
   initApp();
 }

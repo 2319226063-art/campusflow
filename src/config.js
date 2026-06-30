@@ -37,6 +37,23 @@ function ownValue(values, key) {
   return Object.hasOwn(values, key) ? values[key] : undefined;
 }
 
+function positiveInteger(values, key, fallback) {
+  const rawValue = ownValue(values, key);
+  if (rawValue === undefined || rawValue === null || String(rawValue).trim() === "") {
+    return fallback;
+  }
+
+  const valueText = String(rawValue).trim();
+  if (!/^\d+$/.test(valueText)) {
+    throw new Error(`Invalid ${key}: expected a positive integer`);
+  }
+  const value = Number(valueText);
+  if (!Number.isSafeInteger(value) || value < 1) {
+    throw new Error(`Invalid ${key}: expected a positive integer`);
+  }
+  return value;
+}
+
 export function loadConfig(env = process.env, envFilePath = ".env") {
   let fileValues = Object.create(null);
   try {
@@ -65,6 +82,14 @@ export function loadConfig(env = process.env, envFilePath = ".env") {
     throw new Error("Missing required OPENAI_API_KEY");
   }
 
+  const rawAccessCode = ownValue(values, "ACCESS_CODE");
+  const accessCode = typeof rawAccessCode === "string"
+    ? rawAccessCode.trim()
+    : "";
+  if (!accessCode) {
+    throw new Error("Missing required ACCESS_CODE");
+  }
+
   const rawModel = ownValue(values, "OPENAI_MODEL");
   const configuredModel = typeof rawModel === "string"
     ? rawModel.trim()
@@ -84,5 +109,8 @@ export function loadConfig(env = process.env, envFilePath = ".env") {
     }
   }
 
-  return { apiKey, model, port };
+  const rateLimitMax = positiveInteger(values, "RATE_LIMIT_MAX", 5);
+  const rateLimitWindowMs = positiveInteger(values, "RATE_LIMIT_WINDOW_MS", 3_600_000);
+
+  return { apiKey, accessCode, model, port, rateLimitMax, rateLimitWindowMs };
 }

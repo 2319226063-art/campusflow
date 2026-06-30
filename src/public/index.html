@@ -23,15 +23,33 @@
     </header>
 
     <main id="main-content" tabindex="-1">
-      <section class="brand-hero" aria-labelledby="page-title">
-        <div class="brand-hero-copy">
-          <h1 id="page-title">
-            <button id="hero-start-button" class="hero-start-button" type="button" aria-label="青稿，进入工作区">
-              <span>青</span><span>稿</span>
-            </button>
-          </h1>
-          <p>CAMPUSFLOW</p>
+      <section class="brand-hero brand-hero--interactive" aria-labelledby="page-title" data-spotlight-active="false">
+        <div class="brand-hero__base brand-hero-inner">
+          <div class="brand-hero-copy">
+            <h1 id="page-title">
+              <button id="hero-start-button" class="hero-start-button" type="button" aria-label="青稿，进入工作区">
+                <span>青</span><span>稿</span>
+              </button>
+            </h1>
+            <p>CAMPUSFLOW</p>
+          </div>
+          <div class="campus-character" role="button" tabindex="0" aria-label="校园学生交互插画" aria-pressed="false">
+            <img class="campus-character__image" src="/assets/campus-student.png" alt="背着书包、手持资料的校园学生">
+          </div>
         </div>
+
+        <div class="hero-spotlight-layer" aria-hidden="true">
+          <div class="brand-hero-inner">
+            <div class="brand-hero-copy">
+              <div class="hero-start-button hero-start-button--mirror"><span>青</span><span>稿</span></div>
+              <p>CAMPUSFLOW</p>
+            </div>
+            <div class="campus-character campus-character--mirror">
+              <img class="campus-character__image" src="/assets/campus-student.png" alt="">
+            </div>
+          </div>
+        </div>
+        <span class="hero-cursor" aria-hidden="true"></span>
       </section>
 
       <section class="workspace-section" id="workspace" aria-labelledby="workspace-title">
@@ -173,6 +191,13 @@
                 </div>
               </div>
             </fieldset>
+
+            <div class="access-code-field">
+              <label for="accessCode">访问码 <span aria-hidden="true">*</span></label>
+              <input id="accessCode" name="accessCode" type="password" required autocomplete="current-password" aria-describedby="accessCode-help accessCode-error">
+              <p class="field-help" id="accessCode-help">公开演示保护：请向网站所有者获取访问码。</p>
+              <p class="field-error" id="accessCode-error"></p>
+            </div>
 
             <button class="primary-button" id="generate-button" type="submit">
               <span class="button-label">生成三份材料并审核</span>
