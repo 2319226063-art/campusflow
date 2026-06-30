@@ -25,8 +25,48 @@ test("GET / and /index.html serve the UTF-8 CampusFlow interface", async (t) => 
     assert.equal(response.headers.get("content-type"), "text/html; charset=utf-8");
     assert.match(html, /<html lang="zh-CN">/);
     assert.match(html, /青稿/);
-    assert.match(html, /把一场活动，写成三份一致材料/);
+    assert.match(html, /CAMPUSFLOW/);
   }
+});
+
+test("approved editorial shell replaces the old process header and intro", async (t) => {
+  const baseUrl = await startApp(t);
+  const response = await fetch(baseUrl);
+  const html = await response.text();
+
+  assert.match(html, /class="notice-bar"/);
+  assert.match(html, /id="start-work-button"/);
+  assert.match(html, /class="brand-hero"/);
+  assert.match(html, /id="hero-start-button"/);
+  assert.match(html, /class="workspace-section"[^>]+id="workspace"/);
+  assert.match(html, /class="workspace-title-main">青稿</);
+  assert.match(html, /class="workspace-title-sub">CAMPUSFLOW</);
+  assert.doesNotMatch(html, /process-rail--header/);
+  assert.doesNotMatch(html, /把一场活动，写成三份一致材料/);
+  assert.doesNotMatch(html, /黑白编辑感/);
+});
+
+test("approved score layout uses centered tabular numerals", async (t) => {
+  const baseUrl = await startApp(t);
+  const response = await fetch(`${baseUrl}/styles.css`);
+  const css = await response.text();
+
+  assert.match(css, /\.score-list\s*>\s*div\s*\{[^}]*text-align:\s*center\s*;/s);
+  assert.match(css, /\.score-list\s+dd\s*\{[^}]*font-variant-numeric:\s*tabular-nums\s*;/s);
+  assert.match(css, /\.workspace-title\s+h2\s*\{[^}]*align-items:\s*flex-end\s*;/s);
+});
+
+test("formal page contains no continuous decorative animation", async (t) => {
+  const baseUrl = await startApp(t);
+  const [htmlResponse, cssResponse] = await Promise.all([
+    fetch(baseUrl),
+    fetch(`${baseUrl}/styles.css`),
+  ]);
+  const html = await htmlResponse.text();
+  const css = await cssResponse.text();
+
+  assert.doesNotMatch(html, /orbit-stage|motion-control|暂停动画/);
+  assert.doesNotMatch(css, /@keyframes\s+(orbitSpin|globeFloat)/);
 });
 
 test("static CSS and JavaScript use exact UTF-8 MIME types", async (t) => {
