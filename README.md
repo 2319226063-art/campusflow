@@ -1,10 +1,10 @@
 # 青稿 CampusFlow
 
-## 公网部署（Render）
+## 公网部署（Vercel Hobby）
 
-1. 将仓库上传到 GitHub，并在 Render 创建 **Web Service**。
-2. Build Command 使用 `npm install`，Start Command 使用 `npm start`。
-3. 在 Render 的 Environment 页面设置以下变量，不要把真实值写入仓库：
+1. 使用 GitHub 登录 Vercel，导入 `2319226063-art/campusflow`。
+2. Framework Preset 选择 `Other`，Root Directory 保持仓库根目录，不填写 Build Command。
+3. 在 Project Settings → Environment Variables 添加以下变量，不要把真实值写入仓库：
 
    ```dotenv
    OPENAI_API_KEY=你的_OpenAI_API_Key
@@ -14,9 +14,9 @@
    RATE_LIMIT_WINDOW_MS=3600000
    ```
 
-Render 会自动提供 `PORT`，无需手动填写。公开访问者每次生成都需要输入访问码；每个 IP 默认每小时最多生成 5 次。限流数据只保存在当前 Node.js 实例内存中，服务重启后会清空；如果以后扩展为多个实例，应改用 Redis 等共享存储。
+4. 点击 Deploy。不要把真实值写入仓库、截图或聊天。
 
-公开网站的 AI 调用费用由站点所有者承担。请在 OpenAI 账户中设置用量预算和告警，不要公开 `.env`、API Key 或 Render 环境变量截图。
+Vercel Hobby 仅用于本项目的个人、非商业求职展示。云函数可能有多个实例，因此内存限流只能降低误用风险，不能保证跨实例精确计数。公开网站的 AI 调用费用仍由 OpenAI API Key 所属账户承担；请在 OpenAI 账户中设置用量预算和告警，不要公开 `.env`、API Key 或 Vercel 环境变量截图。
 
 ## 项目简介
 
