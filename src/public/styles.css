@@ -999,12 +999,16 @@ main {
   line-height: 0.86;
 }
 
+.workspace-title-main,
 .workspace-title-sub {
-  padding-bottom: 0.02em;
+  line-height: 1;
+}
+
+.workspace-title-sub {
+  padding-bottom: 0;
   font-family: Georgia, "Times New Roman", serif;
   font-size: 0.55em;
   letter-spacing: -0.035em;
-  line-height: 1;
 }
 
 .workspace-grid {

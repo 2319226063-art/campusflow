@@ -55,6 +55,18 @@ test("header wordmark aligns Chinese and English on one bottom edge", async (t) 
   assert.match(css, /\.brand strong,\s*\.brand small\s*\{[^}]*line-height:\s*1\s*;/s);
 });
 
+test("workspace wordmark uses one line box bottom without an English offset", async (t) => {
+  const baseUrl = await startApp(t);
+  const response = await fetch(`${baseUrl}/styles.css`);
+  const css = await response.text();
+
+  assert.match(
+    css,
+    /\.workspace-title-main,\s*\.workspace-title-sub\s*\{[^}]*line-height:\s*1\s*;/s,
+  );
+  assert.match(css, /\.workspace-title-sub\s*\{[^}]*padding-bottom:\s*0\s*;/s);
+});
+
 test("approved score layout uses centered tabular numerals", async (t) => {
   const baseUrl = await startApp(t);
   const response = await fetch(`${baseUrl}/styles.css`);
