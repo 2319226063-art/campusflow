@@ -46,6 +46,15 @@ test("approved editorial shell replaces the old process header and intro", async
   assert.doesNotMatch(html, /黑白编辑感/);
 });
 
+test("header wordmark aligns Chinese and English on one bottom edge", async (t) => {
+  const baseUrl = await startApp(t);
+  const response = await fetch(`${baseUrl}/styles.css`);
+  const css = await response.text();
+
+  assert.match(css, /\.brand\s*\{[^}]*align-items:\s*flex-end\s*;/s);
+  assert.match(css, /\.brand strong,\s*\.brand small\s*\{[^}]*line-height:\s*1\s*;/s);
+});
+
 test("approved score layout uses centered tabular numerals", async (t) => {
   const baseUrl = await startApp(t);
   const response = await fetch(`${baseUrl}/styles.css`);
